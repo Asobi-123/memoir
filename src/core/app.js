@@ -20,6 +20,7 @@ import { generateDraftForRange } from "../services/summary-draft-service.js";
 import { getCurrentDraft } from "../services/approval-service.js";
 import { hasUnsavedSummaryEdits } from "../ui/segments-panel.js";
 import { mountAutomationUi, refreshAutomationUi } from "../ui/automation-ui.js";
+import { mountReminders, scheduleReminderCheck } from "../ui/reminder-ui.js";
 
 let initialized = false;
 let hiddenMessageObserver = null;
@@ -46,10 +47,13 @@ export async function initializeApp() {
         generate: generateDraftForRange, syncInjection: syncInjectionPrompt,
         canInject: getInjectionReadiness, isEditing: hasUnsavedSummaryEdits });
     automation = createAutomationService({ host, getStore: ensureChatStore, getSettings,
-        hasDraft: getCurrentDraft, isEditing: hasUnsavedSummaryEdits, onChange: refreshAutomationUi,
+        hasDraft: getCurrentDraft, isEditing: hasUnsavedSummaryEdits,
+        onChange: () => { refreshAutomationUi(); scheduleReminderCheck(); },
         processRange: actions.processRange, actions, ignoreSymbol: Symbol.for("ignore") });
     setAutomationRuntime(automation);
     mountAutomationUi(automation);
+    const disposeReminders = mountReminders(automation);
+    globalThis.addEventListener("pagehide", disposeReminders, { once: true });
     registerEventHandlers();
 
     await syncInjectionPrompt();
@@ -83,6 +87,10 @@ function registerEventHandlers() {
     eventSource.on(event_types.MESSAGE_SENT, handleChatChanged);
     eventSource.on(event_types.MESSAGE_RECEIVED, handleChatChanged);
     eventSource.on(event_types.OAI_PRESET_CHANGED_AFTER, handleOpenAiPresetChanged);
+    for (const type of [event_types.MAIN_API_CHANGED, event_types.CHATCOMPLETION_MODEL_CHANGED,
+        event_types.PRESET_CHANGED, event_types.SETTINGS_UPDATED]) {
+        if (type) eventSource.on(type, () => scheduleReminderCheck());
+    }
     registerHiddenMessageObserver();
     registerChatVisibilityMonitor();
 }
@@ -166,4 +174,5 @@ async function handleChatChanged() {
     refreshSegmentsPanel();
     fillSuggestedDraftRange();
     refreshAutomationUi();
+    scheduleReminderCheck();
 }

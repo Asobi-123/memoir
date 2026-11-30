@@ -68,11 +68,21 @@ Memoir (古法 Memoir) is a third-party SillyTavern extension for controllable c
 
 Automatic requests currently require an independent API: the verified shared `generateRaw` path has global cancellation and temporary parameter behavior that cannot be safely isolated. Independent requests capture saved settings and use request-local abort controllers. They never silently fall back to the shared API in automatic mode.
 
+Generation idleness and native saving are separate host signals. Preflight waits up to five seconds for observed saving and checks persisted consistency at most three times, retrying mismatches only when this page observed a save. It never writes merely to eliminate a conflict. Incomplete batches wait before readback; selection is repeated under the lock before generation. Ordinary pre-commit cancellation returns to waiting; explicit pauses and nonterminal journals remain protected. A newer scheduled reply waits for the cancelled task to exit.
+
 Native saves may swallow errors. The adapter reads the captured single/group chat file back and verifies the summary, task ID and expected stage before allowing hiding. Hiding is an independent opt-in, checks projected injection readiness and uses the host's native visibility operation. Interrupted hiding restores source visibility while retaining the saved summary. Undo restores and verifies source visibility before restoring summary data.
 
 Web Locks coordinate Memoir operations in same-origin tabs. A locked task checks saved state before proceeding; stale tabs cannot overwrite a newer summary. This is not a server transaction or a cross-device lock, and cannot coordinate arbitrary external writers. Unsupported lock/host capabilities leave semi-automatic operation available.
 
 Source hash version 2 excludes visibility and includes the selected swipe. Legacy hashes are upgraded only after matching the legacy algorithm. A visibility-only change therefore does not mark a newly approved source range as edited.
+
+### Reminders
+
+`reminder-service.js` owns browser-local claims independently of automation permissions and journals. Account/chat records are bounded to 100 chats and 32 recent draft IDs per chat. Web Locks serialize fresh localStorage reads across tabs; storage failures fall back to session memory. Host AccountStorage is not used because it persists through server settings and holds separate in-memory snapshots per tab.
+
+`reminder-ui.js` checks business results after task/state changes, panel interactions, host model/API events and foreground return. It confirms persisted pending drafts and cumulative summaries through fixed-target readback; stale asynchronous reads/counts are discarded. Review takes priority over fusion. Toastr supplies a nonblocking notice whose action only navigates the existing native-dialog panel. Busy tasks, editing and hidden pages defer presentation; disposal clears timers and listeners.
+
+Fusion claims reset below the threshold, on a rule change or when fused range identities change. Token counting caches one current text/tokenizer request; failed counts are not retained as numbers. Reminder preferences are excluded from generation-setting validation.
 
 ### Self-contained i18n
 Fetches its own locale JSON files instead of using SillyTavern's `context.translate`. Avoids namespace collision with other extensions.

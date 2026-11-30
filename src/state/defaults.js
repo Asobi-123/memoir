@@ -3,6 +3,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
     summaryGenerationMode: "shared-api",
     summaryResponseLength: 0,
     fusionResponseLength: 0,
+    reviewReminderEnabled: true,
+    fusionReminderThreshold: 0,
     independentApiConfig: {
         model: "",
         apiUrl: "",

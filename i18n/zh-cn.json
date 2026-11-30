@@ -272,5 +272,14 @@
   "automation.help.troubleshooting.title": "为什么没有继续，或为什么暂停",
   "automation.help.troubleshooting.body": "显示“已完成”且没有暂停：先确认是否又收到了完整角色回复；旧历史不会连续补完。\n未总结内容不足一批，或末尾需要保留原文：继续聊天，等满足条件。\n存在待审草稿：先确认或丢弃；丢弃会暂停，避免重复生成同一区间。\n源内容变化、前面有不足一批的缺口、配置变化或正在人工编辑：按工作台提示先处理，再恢复。\n空回兜底或异常结果不会自动采用和隐藏。保存无法确认时，用“核对中断操作”，不要反复生成同一区间。若提示注入不可用，先开启自动注入并选择有效的注入策略。",
   "automation.help.requirements.title": "运行条件与生效范围",
-  "automation.help.requirements.body": "当前自动生成需要已保存且完整的独立 API；半自动仍可使用共享 API。\nMemoir 面板可以关闭，不必一直停留在面板内。只要酒馆所在的浏览器标签页仍在运行，角色完整回复后就能触发自动化；再次打开面板即可查看结果。关闭酒馆标签页或退出浏览器后，自动化不会继续在服务器后台运行。\n浏览器需具备安全自动执行能力；若提示能力不足，请使用受支持的浏览器并通过 HTTPS 或本机 localhost 访问。同一来源的多个页面会协调执行；不同设备或其他扩展同时改写同一聊天不在该协调范围内。"
+  "automation.help.requirements.body": "当前自动生成需要已保存且完整的独立 API；半自动仍可使用共享 API。\nMemoir 面板可以关闭，不必一直停留在面板内。只要酒馆所在的浏览器标签页仍在运行，角色完整回复后就能触发自动化；再次打开面板即可查看结果。关闭酒馆标签页或退出浏览器后，自动化不会继续在服务器后台运行。\n浏览器需具备安全自动执行能力；若提示能力不足，请使用受支持的浏览器并通过 HTTPS 或本机 localhost 访问。同一来源的多个页面会协调执行；不同设备或其他扩展同时改写同一聊天不在该协调范围内。",
+  "reminder.settings.title": "提醒",
+  "reminder.settings.review": "总结需要审核时提醒",
+  "reminder.settings.fusion": "融合提醒阈值（token）",
+  "reminder.settings.hint": "0 表示关闭融合提醒。提醒只提供查看入口，不会自动采用或融合总结。",
+  "reminder.view": "查看",
+  "reminder.close": "关闭提醒",
+  "reminder.review.ready": "第 {start}–{end} 楼总结已生成，等待审核。",
+  "reminder.review.check": "第 {start}–{end} 楼总结需要人工复核，尚未自动采用。",
+  "reminder.fusion.ready": "累计总结约 {tokens} token，已达到阈值 {threshold}，可检查是否需要融合。"
 }

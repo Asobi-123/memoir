@@ -1,5 +1,15 @@
 # Manual Testing Checklist
 
+## Save Timing And Reminders
+
+1. With batch 20/reserve 10, delay the native save after a streamed reply by 350ms, 1s and 3s. Each must adopt once without pausing. An incomplete batch must wait without preflight readback; a save held beyond five seconds must return to waiting without writing/generating.
+2. Hold a background request and send a normal message. The old request must abort; the next complete reply may check again, adopting once. Explicit pause must remain paused. Adoption interruptions must preserve the recovery journal instead of repeating it.
+3. Recheck stale-page and changed-permission protection, hiding, undo and multi-member group idleness. The saving fix must never overwrite another page's newer data.
+4. With Memoir closed, produce a persisted pending result. Check its review notice, View, dismissal and reload; compare automation state before/after navigation. Unsaved or automatically adopted results must not produce a review notice. Already visible drafts must not be announced later.
+5. Set a fusion threshold below the saved count with at least two blocks. View must open Summaries without a provider call or metadata change. Above-threshold appends must not repeat it; returning below, successful fusion and rule changes must rearm it. One block, missing counts and unsaved edits must not trigger it.
+6. Verify multi-tab deduplication, safe chat switching, foreground return, generation/editing deferral and rejected stale token/readback results.
+7. Check English/Chinese, keyboard access and 320/390px widths after toast entrance animations. Reminder settings must persist across refreshes and must not cancel an in-flight summary.
+
 This checklist is for release validation before publishing a new Memoir version.
 ## Optional automation acceptance
 

@@ -198,6 +198,9 @@ function migrateLegacySettings(bucket) {
     bucket.summaryEmptyRetryEnabled =
         bucket.summaryEmptyRetryEnabled ?? DEFAULT_SETTINGS.summaryEmptyRetryEnabled;
     bucket.injectionDepthMode = bucket.injectionDepthMode === "auto" ? "auto" : "manual";
+    bucket.reviewReminderEnabled = bucket.reviewReminderEnabled !== false;
+    bucket.fusionReminderThreshold = Number.isSafeInteger(Number(bucket.fusionReminderThreshold)) &&
+        Number(bucket.fusionReminderThreshold) >= 0 ? Number(bucket.fusionReminderThreshold) : 0;
 }
 
 function normalizeApiProfileMode(profile) {

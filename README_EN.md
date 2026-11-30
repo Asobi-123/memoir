@@ -100,6 +100,19 @@ Automatic generation uses saved prompt/template settings and currently requires 
 
 Fallback content, changed sources and unconfirmed saves do not authorize automatic hiding. Injection must also be enabled and compatible. Switching back to semi-automatic does not undo existing summaries or unhide messages. Same-origin tabs coordinate through browser locks; other devices and arbitrary external writers are outside that coordination.
 
+Normal chat activity cancels the current background request without permanently pausing later checks. Streamed replies wait for observed native saving to settle before verification. Genuine conflicts, explicit pauses and interrupted adoption journals still require attention. Upgrading does not clear existing pauses; resume once after checking the state.
+
+### In-app Reminders
+
+Under **Settings → Reminders**:
+
+- **Remind me when a summary needs review** is enabled by default. Select **View** to open the workspace. A draft already being viewed there does not produce a duplicate notice.
+- **Fusion reminder threshold (tokens)** defaults to `0`, which disables it. Set a positive integer to be reminded when saved cumulative-summary text reaches that count and contains at least two summary blocks. Chat history, pending drafts and unsaved edits are excluded.
+
+Reminders never adopt, fuse or pause automation. They wait while generation or editing is active and can appear with Memoir closed. The same draft or above-threshold episode is announced once. Returning below the threshold, successful fusion or changing the threshold allows another check. Unavailable counts never produce guessed alerts.
+
+Deduplication is browser-local and scoped to the account and chat, retaining at most 100 chats and 32 recently announced draft IDs per chat. Same-origin tabs coordinate when storage and locks are available. Clearing browser data or using another device may show a notice again.
+
 ## Related Docs
 
 - **Changelog** — [CHANGELOG.md](CHANGELOG.md)

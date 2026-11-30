@@ -6,6 +6,8 @@
 - Automatic generation currently needs a complete independent API configuration. Shared API remains available for manual generation; automatic tasks do not silently change providers.
 - Keep the page open. Web Locks must be available, generally on HTTPS or localhost. Insecure LAN HTTP may lack this browser capability.
 - There must be a full uncovered batch before the recent-message reserve. Existing drafts, small earlier gaps, changed source ranges, unsaved summary edits and manual operations stop a new batch.
+- Generation can finish before chat saving. Memoir waits briefly for observed saving; a stalled save returns to waiting without another model request. Persistent or unrecognized mismatches still stop writes.
+- Normal chatting can cancel a background request while allowing later complete replies to check again. This does not clear explicit pauses or interrupted adoption journals. Existing pauses from an older version require a deliberate resume after checking them.
 - A local empty-response fallback is for manual revision, not automatic adoption. Review or discard it; discard pauses the chat to prevent repeated requests for the same range.
 - If saving cannot be confirmed, use the workspace's interrupted-operation reconciliation. Do not repeatedly generate the same range. Recovery checks persisted state and preserves source messages and saved summaries.
 - Another tab may hold the operation lock. A stale tab must reload before editing newer saved data. This coordination does not cover other devices or other extensions writing the same chat.
@@ -13,6 +15,15 @@
 - Undo applies only to the most recent automatic adoption whose summary and source still match. Subsequent editing or fusion can invalidate it. Switching to semi-automatic does not undo prior changes.
 
 This guide covers the most common setup and runtime issues for Memoir.
+
+## Reminders Do Not Appear Or Repeat
+
+- Review reminders must be enabled. An already viewed/announced draft is not announced again. Automatically adopted summaries do not need review notices.
+- Fusion reminders default to disabled (`0`). Use a positive threshold, saved summary text and at least two blocks. Missing counters do not generate estimated alerts.
+- Reminders wait for the page to be visible and generation, saving and editing to finish. Close Memoir to see notices deferred while its panel was open.
+- View only opens the relevant page. It never approves a draft or starts fusion; existing range/source checks still apply when you run fusion yourself.
+- Appending above the threshold does not repeat the notice. Returning below it, successful fusion or changing the threshold permits another check.
+- Browser/account/chat deduplication is bounded. Clearing storage, another device or unavailable persistent storage can show an old notice again; this does not repeat the summary operation.
 
 ## Summary Generation Fails
 

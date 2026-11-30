@@ -148,6 +148,8 @@ function fillForm() {
     refreshInjectionDepthControl();
     setValue("cc-summary-response-length", settings.summaryResponseLength ?? 0);
     setValue("cc-fusion-response-length", settings.fusionResponseLength ?? 0);
+    setChecked("cc-review-reminder", settings.reviewReminderEnabled);
+    setValue("cc-fusion-reminder-threshold", settings.fusionReminderThreshold);
     updatePositionHint();
     setValue("cc-default-range-size", settings.defaultRangeSize);
     setValue(
@@ -161,6 +163,14 @@ function fillForm() {
 }
 
 function bindSettingsEvents() {
+    for (const id of ["cc-review-reminder", "cc-fusion-reminder-threshold"]) {
+        document.getElementById(id)?.addEventListener("change", () => {
+            const input = document.getElementById("cc-fusion-reminder-threshold");
+            if (!input.reportValidity() || !Number.isSafeInteger(Number(input.value))) return;
+            updateSettings({ reviewReminderEnabled: isChecked("cc-review-reminder"),
+                fusionReminderThreshold: Number(input.value) });
+        });
+    }
     const syncLiveGenerationSettings = ({ refreshRange = false } = {}) => {
         const settings = getSettings();
         updateIndependentApiConfig({

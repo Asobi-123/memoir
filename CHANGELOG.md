@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- In-app reminders for summaries awaiting review, enabled by default, with a shortcut to the workspace.
+- A configurable cumulative-summary token threshold for fusion reminders. `0` disables them; View opens Summaries without running fusion.
+- Bounded account/chat reminder deduplication in browser-local storage, with same-origin tab coordination and session fallback.
+
+### Fixed
+
+- Automatic checks wait for observed native saving and perform bounded read-only verification, avoiding false stale-page pauses after streamed replies. Incomplete batches wait without comparing an unsaved reply to disk; genuine conflicts still block writes.
+- Normal chat activity can cancel a background request without permanently pausing future checks. Explicit pauses and interrupted adoption journals retain their protection.
+- Native abort errors are classified before numeric error codes. Changing reminder preferences does not invalidate a running summary request.
+- Summary token counts share cached work across UI refreshes and invalidate on text/tokenizer changes. Unavailable counts do not trigger fusion reminders.
+
 ## [1.4.0] - 2026-11-26
 
 ### Added

@@ -27,6 +27,8 @@ Current shape:
   "summaryEmptyRetryEnabled": true,
   "summaryResponseLength": 0,
   "fusionResponseLength": 0,
+  "reviewReminderEnabled": true,
+  "fusionReminderThreshold": 0,
   "autoInjectApproved": true,
   "injectionPosition": 0,
   "injectionDepthMode": "manual",
@@ -44,6 +46,21 @@ Current shape:
 the Chat Injection Layer. It derives the effective depth from a continuous hidden
 history prefix that is fully covered by the approved summary ranges; the stored
 `injectionDepth` remains the manual fallback value.
+
+`reviewReminderEnabled` controls review notices. `fusionReminderThreshold` is a
+nonnegative safe integer; `0` disables fusion notices. Both are global UI settings,
+excluded from prompt/API profiles and automatic generation settings signatures.
+
+## Browser-local Reminder Metadata
+
+LocalStorage key: `memoir:reminders:<account handle>`, indexed by stable chat key.
+Each record contains `reviewIds` (at most 32), `fusion` (`threshold`, `epoch`,
+`notified`) and `touched`. At most 100 chats are retained. The fusion epoch derives
+from existing fused range IDs; no automation-journal or chat-store fields are added.
+
+These records contain no summary bodies, source text or provider configuration and
+are excluded from chat exports. Cross-device deduplication is not guaranteed.
+Unavailable localStorage falls back to session-only claims.
 
 ## Chat Store
 

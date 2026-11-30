@@ -61,6 +61,11 @@ export function closePanel() {
     o.removeAttribute("open");
 }
 export function togglePanel(){ openPanel(); }
+export function openPanelPage(page) {
+    if (!["workspace", "summary", "settings"].includes(page)) return;
+    openPanel();
+    document.querySelector(`.cc-tab[data-cc-tab="${page}"]`)?.click();
+}
 export function setTriggerVisible(v){ triggerVisible=v; const e=document.getElementById(ID.trigger); if(e) e.style.display=v?"flex":"none"; }
 
 /* ===== Theme ===== */
@@ -178,6 +183,12 @@ function settingsPage(){
         </div>
     </div>
     <div class="cc-card"><div class="cc-card-head"><strong>主题</strong></div><div class="cc-theme-grid">${tb}</div></div>
+    <div class="cc-card">
+        <div class="cc-card-head"><strong>${t("reminder.settings.title")}</strong></div>
+        <label class="cc-field-row"><input id="cc-review-reminder" type="checkbox"><span>${t("reminder.settings.review")}</span></label>
+        <label class="cc-field"><span>${t("reminder.settings.fusion")}</span><input id="cc-fusion-reminder-threshold" class="cc-input" type="number" min="0" step="1"></label>
+        <div class="cc-hint">${t("reminder.settings.hint")}</div>
+    </div>
     <div class="cc-card cc-collapsible">
         <div class="cc-card-head cc-collapse-toggle"><strong>API</strong><i class="fa-solid fa-chevron-down cc-collapse-icon"></i></div>
         <div class="cc-collapse-body">
@@ -496,6 +507,10 @@ function positionTrigger(trigger, { force = false } = {}) {
 function injectStyles(){if(document.getElementById(ID.style))return;const s=document.createElement("style");s.id=ID.style;s.textContent=CSS;document.head.appendChild(s);}
 
 const CSS = `
+/* Standalone reminder action; toastr provides the notice background. */
+#toast-container .cc-reminder-toast{--cc-field:#121920;--cc-border:#435366;--cc-text:#eef3f7;--cc-accent:#e4b35d}
+#toast-container .cc-reminder-toast .cc-reminder-view{min-height:34px;padding:6px 12px;margin-top:4px;border:1px solid var(--cc-border);border-radius:8px;background:var(--cc-field);color:var(--cc-text);font:inherit;writing-mode:horizontal-tb;cursor:pointer}
+#toast-container .cc-reminder-toast .cc-reminder-view:focus-visible{outline:2px solid var(--cc-accent);outline-offset:2px}
 /* Trigger */
 .cc-trigger{position:fixed;right:18px;bottom:84px;z-index:9000;width:44px;height:44px;border-radius:999px;border:1px solid #435366;background:#182028;color:#eef3f7;cursor:grab;box-shadow:0 6px 20px rgba(0,0,0,.35);touch-action:none;user-select:none;display:flex;align-items:center;justify-content:center;transition:box-shadow .2s}
 .cc-trigger:hover{box-shadow:0 8px 28px rgba(0,0,0,.45)}.cc-trigger:active{cursor:grabbing}
