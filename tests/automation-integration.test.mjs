@@ -142,3 +142,158 @@ test("saved configuration changes during generation retain result for human revi
     assert.equal(f.state.pending.id, "task-1");
     assert.equal(f.store.approvedRanges, undefined);
 });
+
+test("an incomplete batch waits without comparing an unsaved reply to disk", async () => {
+    const f = await fixture();
+    f.chat.splice(5);
+    let reads = 0;
+    f.host.read = async () => { reads++; return { store: {}, messages: [] }; };
+    await service(f).run();
+    assert.equal(f.state.paused, false);
+    assert.equal(f.state.status, "waiting");
+    assert.equal(reads, 0);
+});
+
+for (const delay of [350, 1000, 3000]) {
+    test(`native save pending for ${delay}ms does not pause or duplicate generation`, async () => {
+        let f, calls = 0, saving = true;
+        f = await fixture({ generate: async () => { calls++; return structuredClone(f.draft); } });
+        f.host.saving = () => saving;
+        const read = f.host.read;
+        f.host.read = async target => {
+            const saved = await read(target);
+            if (saving) saved.messages.pop();
+            return saved;
+        };
+        const timer = setTimeout(() => { saving = false; }, delay);
+        try {
+            await service(f).run();
+            assert.equal(f.state.paused, false);
+            assert.equal(f.state.status, "completed");
+            assert.equal(calls, 1);
+            assert.equal(f.disk().store.approvedRanges.length, 1);
+        } finally { clearTimeout(timer); }
+    });
+}
+
+test("a genuine saved conflict still pauses without saving or generating", async () => {
+    let calls = 0;
+    const f = await fixture({ generate: async () => { calls++; throw new Error("must not generate"); } });
+    const read = f.host.read;
+    f.host.read = async target => {
+        const saved = await read(target);
+        saved.messages[0].mes = "a different page edited this message";
+        return saved;
+    };
+    await service(f).run();
+    assert.equal(f.state.reason, "stale-tab");
+    assert.equal(f.state.paused, true);
+    assert.equal(calls, 0);
+    assert.deepEqual(f.events, []);
+});
+
+test("a native save that starts during readback is rechecked before generation", async () => {
+    const f = await fixture();
+    let saving = false, reads = 0;
+    f.host.saving = () => saving;
+    const read = f.host.read;
+    f.host.read = async target => {
+        const saved = await read(target);
+        if (++reads === 1) {
+            saved.messages.pop();
+            saving = true;
+            setTimeout(() => { saving = false; }, 150);
+        }
+        return saved;
+    };
+    await service(f).run();
+    assert.equal(f.state.status, "completed");
+    assert.equal(f.state.paused, false);
+    assert.equal(f.store.approvedRanges.length, 1);
+});
+
+test("a stalled native save returns to waiting within its budget without writes", async () => {
+    const f = await fixture();
+    f.host.saving = () => true;
+    let reads = 0;
+    f.host.read = async () => { reads++; throw new Error("must not read while saving"); };
+    await service(f).run();
+    assert.equal(f.state.status, "waiting");
+    assert.equal(f.state.paused, false);
+    assert.equal(reads, 0);
+    assert.deepEqual(f.events, []);
+});
+
+test("normal chat cancellation before a result allows the next complete reply", async () => {
+    let f, entered, release, calls = 0;
+    const started = new Promise(resolve => { entered = resolve; });
+    const barrier = new Promise(resolve => { release = resolve; });
+    f = await fixture({ generate: async ({ signal }) => {
+        calls++;
+        if (calls === 1) { entered(); await barrier; signal.throwIfAborted(); }
+        return structuredClone(f.draft);
+    } });
+    const runtime = service(f);
+    const running = runtime.run();
+    await started;
+    runtime.cancel(); // MESSAGE_SENT / GENERATION_STARTED
+    release();
+    await running;
+    assert.equal(f.state.paused, false);
+    assert.equal(f.state.status, "waiting");
+    assert.equal(f.state.reason, "");
+    assert.equal(f.store.approvedRanges, undefined);
+    await runtime.run();
+    assert.equal(f.state.status, "completed");
+    assert.equal(f.disk().store.approvedRanges.length, 1);
+    assert.equal(calls, 2);
+});
+
+test("an explicit user pause survives cancellation of an in-flight request", async () => {
+    let f, entered, release;
+    const started = new Promise(resolve => { entered = resolve; });
+    const barrier = new Promise(resolve => { release = resolve; });
+    f = await fixture({ generate: async ({ signal }) => { entered(); await barrier; signal.throwIfAborted(); } });
+    const runtime = service(f);
+    const running = runtime.run();
+    await started;
+    Object.assign(f.state, { paused: true, reason: "user-paused", status: "paused" });
+    runtime.cancel(); release(); await running;
+    assert.equal(f.state.paused, true);
+    assert.equal(f.state.reason, "user-paused");
+    assert.equal(f.state.status, "paused");
+});
+
+test("changing reminder preferences during generation does not interrupt adoption", async () => {
+    let f;
+    f = await fixture({ generate: async () => {
+        f.settings.reviewReminderEnabled = false;
+        f.settings.fusionReminderThreshold = 1234;
+        return structuredClone(f.draft);
+    } });
+    await service(f).run();
+    assert.equal(f.state.paused, false);
+    assert.equal(f.state.status, "completed");
+    assert.equal(f.store.approvedRanges.length, 1);
+});
+
+test("cancelling during adoption leaves a recoverable transaction, never repeats adoption", async () => {
+    const f = await fixture();
+    f.state.hideAfterApprove = true;
+    await f.actions.saveState(f.host.identity());
+    const runtime = service(f);
+    const save = f.host.save;
+    f.host.save = async (...args) => {
+        const result = await save(...args);
+        if (f.state.journal?.phase === "committing") runtime.cancel();
+        return result;
+    };
+    await runtime.run();
+    assert.equal(f.state.paused, true);
+    assert.equal(f.state.reason, "cancelled");
+    assert.equal(f.store.approvedRanges.length, 1);
+    assert.equal(f.chat.some(m => m.is_system), false);
+    assert.equal(f.state.journal.phase, "saved");
+    await runtime.run();
+    assert.equal(f.store.approvedRanges.length, 1);
+});

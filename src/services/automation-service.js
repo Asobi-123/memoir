@@ -8,6 +8,20 @@ function permission(config) {
         config.paused, config.pending?.id || null, config.journal?.taskId || null, config.journal?.phase || null]);
 }
 
+function generationSettingsSignature(settings) {
+    const { reviewReminderEnabled, fusionReminderThreshold, ...generation } = settings;
+    return JSON.stringify(generation);
+}
+
+function waitForCheck(signal) {
+    signal.throwIfAborted();
+    return new Promise((resolve, reject) => {
+        const abort = () => { clearTimeout(timer); reject(signal.reason); };
+        const timer = setTimeout(() => { signal.removeEventListener("abort", abort); resolve(); }, 100);
+        signal.addEventListener("abort", abort, { once: true });
+    });
+}
+
 async function verifyApprovedSources(store, messages) {
     for (const range of store.approvedRanges || []) {
         const source = messages.slice(range.startMes, range.endMes + 1);
@@ -131,7 +145,7 @@ export function createAutomationActions({ host, getStore, getSettings, generate,
     }
 
     async function processRange({ target, store, config, snapshot, range, settings, signal, assertValid, setStage }) {
-        const settingsSignature = JSON.stringify(settings);
+        const settingsSignature = generationSettingsSignature(settings);
         const configSignature = permission(config);
         const sourceVisibility = visibilitySignature(host.context().chat.slice(range.startMes, range.endMes + 1));
         const draft = await generate({ ...range, settings, signal, automatic: true });
@@ -141,7 +155,7 @@ export function createAutomationActions({ host, getStore, getSettings, generate,
         config.reason = "";
         await validateDraft(target, draft, snapshot);
         assertValid();
-        if (settingsSignature !== JSON.stringify(getSettings()) || configSignature !== permission({ ...config, pending: null })) {
+        if (settingsSignature !== generationSettingsSignature(getSettings()) || configSignature !== permission({ ...config, pending: null })) {
             throw automationError("settings-changed");
         }
         if (config.mode === "draft" || !isAutomaticResultUsable(draft)) {
@@ -153,7 +167,7 @@ export function createAutomationActions({ host, getStore, getSettings, generate,
         }
         const guard = () => {
             assertValid();
-            if (settingsSignature !== JSON.stringify(getSettings()) || configSignature !== permission({ ...config, pending: null })) {
+            if (settingsSignature !== generationSettingsSignature(getSettings()) || configSignature !== permission({ ...config, pending: null })) {
                 throw automationError("settings-changed");
             }
         };
@@ -279,6 +293,11 @@ export function createAutomationService({ host, getStore, getSettings, hasDraft 
         if (config.mode === "manual" || config.paused || config.pending || hasDraft() ||
             (config.journal && !["completed", "undone", "invalidated"].includes(config.journal.phase))) return;
         if (config.schemaVersion !== 1) return;
+        if (selectAutomaticRange(host.context().chat, getStore().approvedRanges || [], config, ignoreSymbol).reason === "waiting") {
+            config.status = "waiting";
+            notify();
+            return;
+        }
         const reason = !host.capable() ? "capability-unavailable" : automaticProviderReady(getSettings());
         if (reason) { config.paused = true; config.reason = reason; notify(); return; }
         const localEpoch = epoch;
@@ -291,13 +310,28 @@ export function createAutomationService({ host, getStore, getSettings, hasDraft 
             await host.lock(target, async () => {
                 const store = getStore();
                 const snapshot = summarySnapshot(store);
-                const remote = await host.read(target);
-                host.assertCurrent(target);
-                signal.throwIfAborted();
-                if (!sameSummary(remote.store, snapshot) || sourceSignature(remote.messages) !== sourceSignature(host.context().chat)) {
-                    throw automationError("stale-tab");
+                const deadline = Date.now() + 5000;
+                let observedSave = false, consistent = false;
+                for (let attempt = 0; attempt < 3; attempt++) {
+                    while (host.saving?.()) {
+                        observedSave = true;
+                        if (Date.now() >= deadline) { config.status = "waiting"; return; }
+                        await waitForCheck(signal);
+                        host.assertCurrent(target);
+                    }
+                    const remote = await host.read(target);
+                    host.assertCurrent(target);
+                    signal.throwIfAborted();
+                    const matches = sameSummary(remote.store, snapshot) &&
+                        sourceSignature(remote.messages) === sourceSignature(host.context().chat) &&
+                        permission(ensureAutomation(remote.store, target.key)) === permission(config);
+                    if (matches && !host.saving?.()) { consistent = true; break; }
+                    // Only a save observed on this page warrants retrying a mismatch.
+                    if (!observedSave && !host.saving?.()) break;
+                    observedSave = true;
+                    await waitForCheck(signal);
                 }
-                if (permission(ensureAutomation(remote.store, target.key)) !== permission(config)) throw automationError("stale-tab");
+                if (!consistent) throw automationError("stale-tab");
                 await verifyApprovedSources(store, host.context().chat);
                 host.assertCurrent(target);
                 signal.throwIfAborted();
@@ -318,8 +352,17 @@ export function createAutomationService({ host, getStore, getSettings, hasDraft 
             });
         } catch (error) {
             if (host.identity()?.key === target.key) {
+                const aborted = signal.aborted || error.name === "AbortError";
+                const unresolved = config.journal && !["completed", "undone", "invalidated"].includes(config.journal.phase);
+                if (aborted && stage === "generating" && !unresolved) {
+                    if (!config.paused) {
+                        config.reason = "";
+                        config.status = config.pending ? "awaiting-review" : "waiting";
+                    }
+                    return;
+                }
                 config.paused = true;
-                config.reason = error.code || (signal.aborted ? "cancelled" : "generation-failed");
+                config.reason = aborted ? "cancelled" : typeof error.code === "string" ? error.code : "generation-failed";
                 config.status = "paused";
                 if (!host.busy() && (!config.journal || ["completed", "undone", "invalidated"].includes(config.journal.phase)) &&
                     !["another-tab", "stale-tab", "read-failed", "save-unconfirmed"].includes(config.reason)) {
@@ -363,7 +406,7 @@ export function createAutomationService({ host, getStore, getSettings, hasDraft 
             const check = () => {
                 timer = null;
                 if (scheduledEpoch !== epoch) return;
-                if (host.busy()) timer = setTimeout(check, 350);
+                if (host.busy() || active || manualBusy) timer = setTimeout(check, 350);
                 else void run();
             };
             timer = setTimeout(check, 350);

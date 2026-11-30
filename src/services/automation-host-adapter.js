@@ -26,7 +26,7 @@ export function visibilitySignature(messages) {
     return JSON.stringify((messages || []).map(m => [m.is_system === true, !!m.extra?.[Symbol.for("ignore")]]));
 }
 
-export function createAutomationHost({ getContext, isGenerating, hideRange,
+export function createAutomationHost({ getContext, isGenerating, isSaving = () => false, hideRange,
     locks = globalThis.navigator?.locks, fetcher = globalThis.fetch } = {}) {
     const identity = () => getChatIdentity(getContext());
     const assertCurrent = (target) => {
@@ -61,6 +61,7 @@ export function createAutomationHost({ getContext, isGenerating, hideRange,
         identity, assertCurrent, read, save,
         context: getContext,
         busy: () => typeof isGenerating !== "function" || isGenerating(),
+        saving: () => isSaving(),
         capable: () => Boolean(identity() && locks?.request && getContext()?.saveChat &&
             getContext()?.getRequestHeaders && typeof globalThis.AbortSignal?.timeout === "function" &&
             typeof hideRange === "function" && typeof isGenerating === "function"),

@@ -40,6 +40,7 @@ export async function initializeApp() {
     await registerLauncher();
     await mountSettingsUi();
     const host = createAutomationHost({ getContext: getSafeContext, isGenerating: hostCore.isGenerating,
+        isSaving: () => hostCore.isChatSaving === true,
         hideRange: hostChats.hideChatMessageRange });
     const actions = createAutomationActions({ host, getStore: ensureChatStore, getSettings,
         generate: generateDraftForRange, syncInjection: syncInjectionPrompt,

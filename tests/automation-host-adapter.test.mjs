@@ -58,3 +58,12 @@ test("host initialization of the original swipe is not a stale-tab conflict", ()
     assert.equal(sourceSignature(source), sourceSignature([{ ...source[0], swipe_id: 0 }]));
     assert.notEqual(sourceSignature(source), sourceSignature([{ ...source[0], swipe_id: 1 }]));
 });
+
+test("native saving and generation are separate host capabilities", () => {
+    let saving = true;
+    const host = createAutomationHost({ getContext: () => ({}), isGenerating: () => false, isSaving: () => saving });
+    assert.equal(host.busy(), false);
+    assert.equal(host.saving(), true);
+    saving = false;
+    assert.equal(host.saving(), false);
+});
