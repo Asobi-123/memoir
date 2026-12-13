@@ -17,6 +17,16 @@ Thanks to [@klee06](https://github.com/klee06) for [PR #1](https://github.com/As
 - Added read-only range checks and duplicate review inspired by the PR.
 - Improved floating control positioning and mobile review layout inspired by the PR.
 
+The following independently implemented features also draw on [@klee06’s proposals in PR #1](https://github.com/Asobi-123/memoir/pull/1).
+
+- Per-chat opening message exclusion for new summaries.
+- Verified parent summary previews in character branches. Newly copied parent memory is held for review before injection.
+- Optional, temporary request diagnostics with duration and outcome.
+- Optional undo and redo for unsaved summary edits.
+- Preview of zero-based heading corrections without changing message indices.
+- Batch source verification that preserves existing fingerprints.
+- Preview and removal of individual verified blocks, including duplicates, with backup download and renumbering.
+
 ## [1.4.1] - 2026-11-30
 
 ### Added
