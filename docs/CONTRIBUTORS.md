@@ -1,6 +1,6 @@
 # Memoir contributions
 
-## Unreleased
+## 1.5.0
 
 Thanks to [@klee06](https://github.com/klee06) for [PR #1](https://github.com/Asobi-123/memoir/pull/1). The following entries trace the [original changes](https://github.com/Asobi-123/memoir/commit/9af01d75098b1af2647e42498d39007dc56b28eb) to the parts included here.
 

@@ -1,6 +1,6 @@
 # 古法 Memoir
 
-[English](README_EN.md) · **v1.4.1**
+[English](README_EN.md) · **v1.5.0**
 
 一款 SillyTavern 扩展，为长聊天提供**可控的记忆管理**：默认手动分段总结，也可按当前聊天开启自动草稿或自动采用，配合上下文注入和融合压缩，帮助后续回复延续已发生的剧情。
 
@@ -59,7 +59,11 @@ git clone https://github.com/Asobi-123/memoir.git
 
 刷新 SillyTavern 页面即可使用。
 
-### 从旧版升级到 1.4.1
+### 从旧版升级到 1.5.0
+
+原有楼层编号保持不变。分支若带有待核验的父聊天摘要，注入和自动总结会暂停。请在设置中预览并确认。来源超出分支范围时，请先备份聊天，再处理副本。
+
+新版支持分块复制、重复摘要对比、批量复核和手动修复。跳过开场白按聊天保存。请求日志和编辑历史默认关闭。感谢 [@klee06](https://github.com/klee06) 在 [PR #1](https://github.com/Asobi-123/memoir/pull/1) 中提供的代码和设计，详见[贡献清单](docs/CONTRIBUTORS.md)。
 
 在原 Memoir 扩展目录更新，或覆盖同名插件文件，无需删除旧插件或另装副本。Docker 用户应更新实际挂载的 `data/<用户>/extensions/memoir/` 目录。
 

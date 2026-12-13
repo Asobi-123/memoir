@@ -1,6 +1,6 @@
 # Memoir
 
-[中文](README.md) · **v1.4.1**
+[中文](README.md) · **v1.5.0**
 
 A SillyTavern extension for **controllable chat memory management**. Keep the default manual review flow, or opt each chat into automatic draft generation or adoption. Context injection and summary fusion help later replies continue established story events.
 
@@ -59,7 +59,11 @@ git clone https://github.com/Asobi-123/memoir.git
 
 Refresh SillyTavern to start using.
 
-### Upgrading to 1.4.1
+### Upgrading to 1.5.0
+
+Floor numbering stays unchanged. If a branch has an unverified copy of parent summaries, injection and automation pause for review in Settings. Back up the chat before handling summaries that extend beyond the branch.
+
+See [optional tools](docs/PR1-OPTIONS.md) and [summary maintenance](docs/PR1-MAINTENANCE.md). Thanks to [@klee06](https://github.com/klee06) for the code and ideas in [PR #1](https://github.com/Asobi-123/memoir/pull/1). See the [contribution record](docs/CONTRIBUTORS.md).
 
 Update the existing Memoir extension directory, or overwrite matching plugin files. There is no need to uninstall the old copy or install a second one. Docker users should update the actual mounted `data/<user>/extensions/memoir/` directory.
 

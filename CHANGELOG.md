@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.5.0] - 2026-12-12
 
 ### Added
 
@@ -26,6 +26,10 @@ The following independently implemented features also draw on [@klee06’s propo
 - Preview of zero-based heading corrections without changing message indices.
 - Batch source verification that preserves existing fingerprints.
 - Preview and removal of individual verified blocks, including duplicates, with backup download and renumbering.
+
+### Fixed
+
+- A branch can now verify copied summaries even when SillyTavern copied a parent task journal. Conflicting tasks owned by the branch still block writes.
 
 ## [1.4.1] - 2026-11-30
 
