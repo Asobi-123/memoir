@@ -1,4 +1,5 @@
 import { bindSummaryInspector } from "./summary-inspector.js";
+import { createEditHistory } from "../services/summary-history.js";
 import { t, translateOperationError } from "../i18n.js";
 import { debounce, notify } from "../utils.js";
 import {
@@ -78,6 +79,11 @@ export function refreshSegmentsPanel() {
         <button id="cc-summary-search-next" class="cc-btn cc-btn-sm" title="下一个"><i class="fa-solid fa-chevron-down"></i></button>
         <span id="cc-summary-search-count" class="cc-search-count"></span>
       </div>
+      <div class="cc-actions">
+        <label class="cc-field-row"><input type="checkbox" id="cc-edit-history"><span>${esc(t("history.enable"))}</span></label>
+        <button class="cc-btn cc-btn-sm" id="cc-edit-undo" disabled>${esc(t("history.undo"))}</button>
+        <button class="cc-btn cc-btn-sm" id="cc-edit-redo" disabled>${esc(t("history.redo"))}</button>
+      </div>
       <div class="cc-card cc-ta-wrap">
         <textarea id="cc-cumulative-summary" class="cc-textarea" style="min-height:320px;border:none;border-radius:14px;width:100%;box-sizing:border-box;">${esc(summary || "")}</textarea>
       </div>
@@ -96,14 +102,48 @@ export function refreshSegmentsPanel() {
     enhanceAllTextareas();
 }
 
+function bindEditHistory(root, textarea) {
+    const toggle = root.querySelector("#cc-edit-history");
+    const undo = root.querySelector("#cc-edit-undo");
+    const redo = root.querySelector("#cc-edit-redo");
+    const key = getCurrentChatKey();
+    let history;
+    const refresh = () => {
+        undo.disabled = !history?.canUndo;
+        redo.disabled = !history?.canRedo;
+    };
+    toggle.addEventListener("change", () => {
+        history = toggle.checked ? createEditHistory(textarea.value) : null;
+        refresh();
+    });
+    textarea.addEventListener("input", () => {
+        history?.record(textarea.value);
+        refresh();
+    });
+    for (const [button, step] of [[undo, -1], [redo, 1]]) {
+        button.addEventListener("click", () => {
+            if (!history || getCurrentChatKey() !== key || getCumulativeSummary() !== textarea.dataset.savedValue) return;
+            textarea.value = history.move(step);
+            textarea.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+    }
+    return () => {
+        toggle.checked = false;
+        history = null;
+        refresh();
+    };
+}
+
 function bindActions(root) {
     const ta = root.querySelector("#cc-cumulative-summary");
     bindTokenStats(root, ta);
+    const endHistory = bindEditHistory(root, ta);
 
     root.querySelector("#cc-cumulative-save")?.addEventListener("click", async () => {
         if (!(ta instanceof HTMLTextAreaElement)) return;
         try { await withManualOperation(async () => {
         saveCumulativeSummary(ta.value); await syncInjectionPrompt(); refreshInjectionDepthControl(); refreshStatusPanel();
+        endHistory();
         ta.dataset.savedValue = ta.value; unsavedEditors.delete(getCurrentChatKey());
         void renderTokenStats(root, ta.value);
         notify("success", t("toast.cumulativeSaved"));
@@ -115,6 +155,7 @@ function bindActions(root) {
         if (ta instanceof HTMLTextAreaElement) ta.value = bl;
         saveCumulativeSummary(bl); await syncInjectionPrompt(); refreshInjectionDepthControl(); refreshStatusPanel();
         root.querySelector(".cc-inspector").open = false;
+        endHistory();
         ta.dataset.savedValue = bl; unsavedEditors.delete(getCurrentChatKey());
         void renderTokenStats(root, bl);
         notify("info", t("toast.cumulativeReset"));
@@ -125,7 +166,7 @@ function bindActions(root) {
         try { await withManualOperation(async () => {
         if (getAutomationRuntime()?.state().journal?.hiddenIndexes?.some(index =>
             getAutomationRuntime().host.context().chat[index]?.is_system)) throw Object.assign(new Error("hidden-history"), { code: "hidden-history" });
-        clearAllApprovedSummaries(); await syncInjectionPrompt(); refreshInjectionDepthControl(); refreshStatusPanel(); refreshSegmentsPanel();
+        clearAllApprovedSummaries(); endHistory(); await syncInjectionPrompt(); refreshInjectionDepthControl(); refreshStatusPanel(); refreshSegmentsPanel();
         unsavedEditors.delete(getCurrentChatKey());
         ta.value = ""; ta.dataset.savedValue = ""; refreshSegmentsPanel();
         notify("warning", t("toast.cumulativeCleared"));
@@ -139,6 +180,7 @@ function bindActions(root) {
             const ei = Number(root.querySelector("#cc-fuse-end")?.value || 0);
             fuseSelection = { start: si > 0 ? String(si) : "", end: ei > 0 ? String(ei) : "" };
             isFusing = true; refreshSegmentsPanel(); notify("info", t("toast.fusionStarted"));
+            endHistory();
             const result = await runFusionCompression({ startIndex: si > 0 ? si : null, endIndex: ei > 0 ? ei : null });
             await syncInjectionPrompt(); refreshInjectionDepthControl(); refreshStatusPanel();
             if (result.localFallbackUsed) {

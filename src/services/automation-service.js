@@ -4,7 +4,7 @@ import { automationError, sourceSignature, visibilitySignature } from "./automat
 import { hashMessageRange } from "./segment-hash-service.js";
 
 function permission(config) {
-    return JSON.stringify([config.mode, config.batchSize, config.keepRecent, config.hideAfterApprove,
+    return JSON.stringify([config.mode, config.batchSize, config.keepRecent, config.hideAfterApprove, config.skipOpening === true,
         config.paused, config.pending?.id || null, config.journal?.taskId || null, config.journal?.phase || null]);
 }
 

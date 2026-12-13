@@ -1,5 +1,5 @@
 export const AUTOMATION_DEFAULTS = Object.freeze({
-    mode: "manual", batchSize: 20, keepRecent: 10, hideAfterApprove: false, paused: false,
+    mode: "manual", batchSize: 20, keepRecent: 10, hideAfterApprove: false, skipOpening: false, paused: false,
 });
 
 export function ensureAutomation(store, chatKey) {

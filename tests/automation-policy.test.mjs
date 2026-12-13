@@ -28,3 +28,11 @@ test("excluded messages block automation and full coverage waits even above thre
     assert.equal(selectAutomaticRange(chat, [], config, ignore).reason, "hidden-source");
     assert.equal(selectAutomaticRange(chat, [{ ...approved[0], endMes: 49 }], config, ignore).reason, "waiting");
 });
+test("optional opening exclusion keeps complete batches and never reselects the opening", () => {
+    const skip = { ...config, skipOpening: true };
+    assert.equal(selectAutomaticRange(messages(30), [], skip).reason, "waiting");
+    assert.deepEqual(selectAutomaticRange(messages(31), [], skip).range,
+        { startMes: 1, endMes: 20, startFloor: 2, endFloor: 21 });
+    assert.equal(selectAutomaticRange(messages(51), [{ ...approved[0], startMes: 1, endMes: 20 }], skip).range.startMes, 21);
+    assert.equal(selectAutomaticRange(messages(31), [], config).range.startMes, 0);
+});

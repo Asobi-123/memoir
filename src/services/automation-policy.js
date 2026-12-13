@@ -1,5 +1,9 @@
 import { isMessageExcludedFromContext } from "./chat-visibility.js";
 
+export function firstEligibleIndex(config) {
+    return config?.skipOpening === true ? 1 : 0;
+}
+
 export function selectAutomaticRange(messages, ranges, config, ignoreSymbol) {
     if (ranges.some(r => r.changed || !r.sourceHash)) return { reason: "source-changed" };
     const { batchSize: size, keepRecent: keep } = config;
@@ -14,7 +18,7 @@ export function selectAutomaticRange(messages, ranges, config, ignoreSymbol) {
         }
         coverage.fill(true, range.startMes, range.endMes + 1);
     }
-    const startMes = coverage.indexOf(false);
+    const startMes = coverage.indexOf(false, firstEligibleIndex(config));
     if (startMes < 0) return { reason: "waiting" };
     const endMes = startMes + size - 1;
     const coveredNext = coverage.indexOf(true, startMes);
