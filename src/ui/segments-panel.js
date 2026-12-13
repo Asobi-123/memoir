@@ -11,6 +11,7 @@ import {
 import { runFusionCompression } from "../services/fusion-service.js";
 import { syncInjectionPrompt } from "../services/injection-service.js";
 import { getApprovedSummaryTokenStats } from "../services/summary-token-service.js";
+import { bindMaintenance } from "./summary-maintenance-ui.js";
 import { refreshStatusPanel } from "./status-panel.js";
 import { refreshInjectionDepthControl } from "./injection-depth-control.js";
 import { enhanceAllTextareas } from "./panel.js";
@@ -84,6 +85,7 @@ export function refreshSegmentsPanel() {
         <button class="cc-btn cc-btn-sm" id="cc-edit-undo" disabled>${esc(t("history.undo"))}</button>
         <button class="cc-btn cc-btn-sm" id="cc-edit-redo" disabled>${esc(t("history.redo"))}</button>
       </div>
+      <div class="cc-card cc-maintenance"></div>
       <div class="cc-card cc-ta-wrap">
         <textarea id="cc-cumulative-summary" class="cc-textarea" style="min-height:320px;border:none;border-radius:14px;width:100%;box-sizing:border-box;">${esc(summary || "")}</textarea>
       </div>
@@ -98,6 +100,13 @@ export function refreshSegmentsPanel() {
     if (unsavedEditors.has(chatKey)) textarea.value = unsavedEditors.get(chatKey);
     bindSummaryInspector(root, textarea);
     bindActions(root);
+    bindMaintenance(root, textarea, async () => {
+        unsavedEditors.delete(chatKey);
+        refreshSegmentsPanel();
+        refreshStatusPanel();
+        refreshInjectionDepthControl();
+        await syncInjectionPrompt();
+    });
     bindSearch(root);
     enhanceAllTextareas();
 }
