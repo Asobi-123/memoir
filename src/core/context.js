@@ -1,3 +1,4 @@
+import { detectCopiedMemory } from "../services/branch-memory-service.js";
 import { getContext } from "/scripts/extensions.js";
 import { EXTENSION_ID, CHAT_STORE_VERSION } from "../constants.js";
 import { getChatIdentity } from "../services/automation-host-adapter.js";
@@ -32,6 +33,11 @@ export function ensureChatStore() {
         cumulativeSummary: "",
         approvedBaselineSummary: "",
     };
+
+    const store = metadata.extensions[EXTENSION_ID];
+    if (detectCopiedMemory(store, getChatIdentity(context)?.key, metadata.main_chat, context.chatId)) {
+        store.branchReviewRequired = true;
+    }
 
     // Clean up legacy persisted fields from older prototypes.
     delete metadata.extensions[EXTENSION_ID].segments;

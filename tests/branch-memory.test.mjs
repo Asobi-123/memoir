@@ -47,3 +47,24 @@ test("empty branch import verifies after confirmation and reverts local state on
     assert.equal(store.approvedRanges.length, 2);
     await assert.rejects(run(), /stale-tab/);
 });
+
+test("native copied summaries stay quarantined after ownership resets until verified", async () => {
+    const { detectCopiedMemory } = await import("../src/services/branch-memory-service.js");
+    const store = { ...structuredClone(parent.store), automation:{ownerChatKey:"p"} };
+    assert.equal(detectCopiedMemory(store,"child","file","branch"),true);
+    assert.equal(detectCopiedMemory(store,"child",null,"branch"),false);
+    store.branchReviewRequired=true;
+    store.automation.ownerChatKey="child";
+    assert.equal(detectCopiedMemory(store,"child","file","branch"),true);
+    const ctx = { chat: messages.slice(0,4), chatMetadata: { main_chat: "parent" } };
+    const runtime = { state: () => ({mode:"manual"}), host: { identity: () => ({kind:"character",file:"branch"}),
+        context: () => ctx, capable: () => true, saving: () => false, busy: () => false,
+        assertCurrent: () => {}, read: async target => target.file === "parent" ? parent : {store,messages} },
+        manual: fn => fn() };
+    const run=()=>importBranch(runtime,()=>store,()=>false,()=>true);
+    await assert.rejects(run(),/source-changed/);
+    assert.equal(store.branchReviewRequired,true);
+    ctx.chat=messages;
+    assert.equal(await run(),true);
+    assert.equal(store.branchReviewRequired,undefined);
+});

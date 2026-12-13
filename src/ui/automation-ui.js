@@ -42,6 +42,7 @@ export function mountAutomationUi(service) {
         if (!byId("batch").reportValidity() || !byId("keep").reportValidity()) return;
         const patch = { mode: byId("mode").value, batchSize: Number(byId("batch").value),
             keepRecent: Number(byId("keep").value), skipOpening: byId("skip").checked, hideAfterApprove: byId("hide").checked };
+        if (patch.mode !== "manual" && ensureChatStore().branchReviewRequired) throw { code: "source-changed" };
         if (patch.mode !== "manual" && !runtime.host.capable()) throw { code: "capability-unavailable" };
         const previous = runtime.state();
         const keepPause = previous.paused && previous.mode === patch.mode && patch.mode !== "manual";
@@ -158,7 +159,7 @@ export function refreshAutomationUi(force = false) {
         config.paused ? "paused" : runtime.busy ? config.status : config.status || "waiting";
     byId("state").textContent = t(`automation.state.${state}`);
     const store = runtime.host.context().chatMetadata?.extensions?.chat_compactor || {};
-    byId("inherit").hidden = !branchParent(runtime) || Boolean(store.cumulativeSummary || store.approvedRanges?.length);
+    byId("inherit").hidden = !branchParent(runtime) || (!store.branchReviewRequired && Boolean(store.cumulativeSummary || store.approvedRanges?.length));
     byId("inherit").disabled = config.mode !== "manual" || runtime.busy || !!config.pending || !!config.journal;
     const selected = selectAutomaticRange(runtime.host.context().chat || [], store.approvedRanges || [], config, Symbol.for("ignore"));
     byId("next").textContent = selected.range
@@ -173,10 +174,10 @@ export function refreshAutomationUi(force = false) {
     byId("recover").hidden = !unresolved;
     byId("recover").disabled = runtime.busy;
     byId("undo").disabled = !target || runtime.busy || config.journal?.phase !== "completed";
-    byId("save").disabled = !target || runtime.busy || !!unresolved || config.schemaVersion !== 1;
+    byId("save").disabled = Boolean(store.branchReviewRequired && byId("mode").value !== "manual") || !target || runtime.busy || !!unresolved || config.schemaVersion !== 1;
     for (const id of ["cc-generate-draft", "cc-approve-draft", "cc-reject-draft"]) {
         const button = document.getElementById(id);
-        if (button) button.disabled = runtime.busy || !!unresolved;
+        if (button) button.disabled = Boolean(store.branchReviewRequired) || runtime.busy || !!unresolved;
     }
     if (!runtime.busy) renderCurrentDraft();
     refreshSegmentsPanel();
