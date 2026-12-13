@@ -1,7 +1,8 @@
 {
   "automation.skipOpening": "Skip the opening message (floor 1) in new manual and automatic summaries",
   "branch.import": "Preview parent summaries",
-  "branch.confirm": "Import {count} verified blocks into this empty chat? Preview (first 600 characters) — {text}",
+  "branch.blocked": "Parent summaries were copied. Injection and automation are paused. Verify in Settings or back up and clear the copied summary before importing a shorter prefix.",
+  "branch.confirm": "Use {count} verified parent blocks in this branch? Preview (first 600 characters) — {text}",
   "log.enabled": "Show last 8 request results in this tab until reload",
   "log.clear": "Clear results",
   "log.auto": "Automatic",

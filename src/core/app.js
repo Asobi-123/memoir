@@ -6,7 +6,7 @@ import { loadSettings, getSettings } from "../state/settings-store.js";
 import { buildAndMountPanel } from "../ui/panel.js";
 import { mountSettingsUi, refreshInjectionCompatibility } from "../ui/settings-ui.js";
 import { refreshInjectionDepthControl } from "../ui/injection-depth-control.js";
-import { syncInjectionPrompt, getInjectionReadiness } from "../services/injection-service.js";
+import { clearInjectionPrompt, syncInjectionPrompt, getInjectionReadiness } from "../services/injection-service.js";
 import { syncSegmentStaleState } from "../services/stale-detection-service.js";
 import { refreshStatusPanel } from "../ui/status-panel.js";
 import { refreshSegmentsPanel } from "../ui/segments-panel.js";
@@ -65,7 +65,12 @@ export async function initializeApp() {
 }
 
 function registerEventHandlers() {
-    eventSource.on(event_types.CHAT_CHANGED, () => { automation.chatChanged(); refreshAutomationUi(true); });
+    eventSource.on(event_types.CHAT_CHANGED, () => {
+        clearInjectionPrompt();
+        automation.chatChanged();
+        refreshAutomationUi(true);
+        void syncInjectionPrompt();
+    });
     for (const type of [event_types.MESSAGE_SENT, event_types.MESSAGE_UPDATED, event_types.MESSAGE_DELETED,
         event_types.MESSAGE_SWIPED, event_types.GENERATION_STOPPED]) {
         eventSource.on(type, () => automation.cancel());

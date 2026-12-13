@@ -33,6 +33,13 @@ export async function commonMemory(parent, child) {
         approvedBaselineRanges: structuredClone(approvedRanges) };
 }
 
+// Native SillyTavern branches can copy the entire parent store before our first event.
+export function detectCopiedMemory(store, key, parent, file) {
+    if (!key || !parent || parent === file || !store.cumulativeSummary) return false;
+    const owner = store.automation?.ownerChatKey;
+    return Boolean(store.branchReviewRequired || owner !== key);
+}
+
 export function branchParent(runtime) {
     const target = runtime.host.identity();
     const parent = runtime.host.context().chatMetadata?.main_chat;
@@ -44,6 +51,7 @@ export async function importBranch(runtime, getStore, editing, confirm) {
     const { host } = runtime;
     const target = host.identity();
     const parent = branchParent(runtime);
+    const copied = getStore().branchReviewRequired === true;
     const signature = sourceSignature(host.context().chat);
     const check = () => {
         host.assertCurrent(target);
@@ -51,14 +59,17 @@ export async function importBranch(runtime, getStore, editing, confirm) {
         const config = runtime.state();
         if (!parent || parent !== branchParent(runtime) || !host.capable() || host.busy() || host.saving() ||
             signature !== sourceSignature(host.context().chat) || editing() || config.mode !== "manual" || config.reason === "unsupported-state" ||
-            config.pending || config.journal || store.cumulativeSummary || store.approvedRanges?.length ||
-            store.approvedBaselineSummary || store.approvedBaselineRanges?.length) throw automationError("stale-tab");
+            config.pending || config.journal || (store.branchReviewRequired === true) !== copied ||
+            (!copied && (store.cumulativeSummary || store.approvedRanges?.length ||
+            store.approvedBaselineSummary || store.approvedBaselineRanges?.length))) throw automationError("stale-tab");
     };
     const preview = async () => {
         check();
         const data = await host.read({ ...target, file: parent });
         const result = await commonMemory(data, structuredClone(host.context().chat));
         check();
+        if (copied && (!result || result.cumulativeSummary !== getStore().cumulativeSummary ||
+            result.approvedRanges.length !== getStore().approvedRanges?.length)) throw automationError("source-changed");
         return result;
     };
     const proposal = await preview();
@@ -76,11 +87,22 @@ export async function importBranch(runtime, getStore, editing, confirm) {
                 saved.store.automation?.pending || saved.store.automation?.journal ||
                 sourceSignature(saved.messages) !== signature ||
                 JSON.stringify(current) !== JSON.stringify(proposal)) throw automationError("source-changed");
+            if (copied) {
+                if (store.approvedRanges.some((range, i) => {
+                    const verified = current.approvedRanges[i];
+                    return range.startMes !== verified.startMes || range.endMes !== verified.endMes ||
+                        range.sourceHash !== verified.sourceHash || (range.hashVersion || 1) !== verified.hashVersion;
+                })) throw automationError("source-changed");
+                delete store.branchReviewRequired;
+            }
             Object.assign(store, current);
             applied = true;
         });
     } catch (error) {
-        if (applied && sameSummary(store, proposal)) Object.assign(store, before);
+        if (applied && sameSummary(store, proposal)) {
+            Object.assign(store, before);
+            if (copied) store.branchReviewRequired = true;
+        }
         throw error;
     }
     return true;

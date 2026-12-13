@@ -290,7 +290,7 @@ export function createAutomationService({ host, getStore, getSettings, hasDraft 
         const target = host.identity();
         if (!target || active || manualBusy || host.busy() || isEditing()) return;
         const config = state();
-        if (config.mode === "manual" || config.paused || config.pending || hasDraft() ||
+        if (getStore().branchReviewRequired || config.mode === "manual" || config.paused || config.pending || hasDraft() ||
             (config.journal && !["completed", "undone", "invalidated"].includes(config.journal.phase))) return;
         if (config.schemaVersion !== 1) return;
         if (selectAutomaticRange(host.context().chat, getStore().approvedRanges || [], config, ignoreSymbol).reason === "waiting") {

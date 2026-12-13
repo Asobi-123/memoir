@@ -96,6 +96,7 @@ export function clearAllApprovedSummaries() {
     store.approvedBaselineSummary = "";
     store.approvedRanges = [];
     store.approvedBaselineRanges = [];
+    delete store.branchReviewRequired;
     store.updatedAt = Date.now();
     saveMetadataDebounced();
 }

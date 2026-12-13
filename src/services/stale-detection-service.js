@@ -1,4 +1,4 @@
-import { getChatRange, getCurrentChatKey } from "../core/context.js";
+import { ensureChatStore, getChatRange, getCurrentChatKey } from "../core/context.js";
 import {
     clearApprovedRangeChanged,
     listApprovedRanges,
@@ -9,6 +9,7 @@ import { saveMetadataDebounced } from "/scripts/extensions.js";
 
 export async function syncSegmentStaleState() {
     const chatKey = getCurrentChatKey();
+    if (ensureChatStore().branchReviewRequired) return;
     const ranges = listApprovedRanges();
 
     for (const range of ranges) {

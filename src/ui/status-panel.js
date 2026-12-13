@@ -1,5 +1,5 @@
 import { t } from "../i18n.js";
-import { getCurrentChatId, getChatMessages } from "../core/context.js";
+import { ensureChatStore, getCurrentChatId, getChatMessages } from "../core/context.js";
 import { getSettings, isIndependentApiConfigured } from "../state/settings-store.js";
 import {
     getLatestActiveDraft,
@@ -37,6 +37,7 @@ export function refreshStatusPanel() {
     const changedFloors = formatRanges(getChangedRanges());
 
     box.innerHTML = `
+      ${ensureChatStore().branchReviewRequired ? `<div class="cc-warning">${esc(t("branch.blocked"))}</div>` : ""}
       <div class="cc-status-grid">
         <div class="cc-status-section">
           <div class="cc-status-heading">${t("status.chatId")}</div>

@@ -10,7 +10,7 @@ import { getSettings } from "../state/settings-store.js";
 import { getCumulativeSummary } from "../state/chat-segment-store.js";
 import { hasCharacterLayerAnchor } from "./injection-compatibility.js";
 import { getAutomaticInjectionDepth } from "./range-state-service.js";
-import { getChatMessages, getSafeContext } from "../core/context.js";
+import { getChatMessages, getSafeContext, ensureChatStore } from "../core/context.js";
 import { listApprovedRanges } from "../state/chat-segment-store.js";
 import { calculateAutomaticInjectionDepth } from "./injection-depth-calculator.js";
 import { isMessageExcludedFromContext } from "./chat-visibility.js";
@@ -18,6 +18,9 @@ import { IGNORE_SYMBOL } from "/scripts/constants.js";
 
 export function getInjectionReadiness({ messages = getChatMessages(), ranges = listApprovedRanges() } = {}) {
     const settings = getSettings();
+    const context = getSafeContext();
+    if (context.chatMetadata?.main_chat && (ensureChatStore().branchReviewRequired ||
+        ranges.some(range => range.endMes >= messages.length))) return { ready: false, reason: "source-changed" };
     if (!settings.autoInjectApproved) return { ready: false, reason: "injection-disabled" };
     const position = settings.injectionPosition ?? extension_prompt_types.IN_PROMPT;
     if (position === extension_prompt_types.IN_PROMPT && !isCharacterLayerAvailable()) {
