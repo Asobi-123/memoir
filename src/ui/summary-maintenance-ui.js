@@ -44,7 +44,7 @@ export function bindMaintenance(root, textarea, refresh) {
         if (!unchanged() || !sameSummary(store, before)) throw automationError("stale-tab");
         results.textContent = checks.map((result, i) => `#${i + 1} ${t("maint." + result)}`).join(" · ") || t("maint.none");
         const blocks = readBlocks(before.cumulativeSummary, before.approvedRanges);
-        if (!blocks || !target || checks.some(x => x !== "match") || before.approvedRanges.some(r => r.changed) ||
+        if (store.branchReviewRequired || !blocks || !target || checks.some(x => x !== "match") || before.approvedRanges.some(r => r.changed) ||
             textarea.value !== before.cumulativeSummary || getCurrentDraft() || store.automation?.mode !== "manual") {
             if (checks.length) results.append(" · " + t("maint.readonly"));
             return;

@@ -78,7 +78,7 @@ export async function commitMaintenance(runtime, store, target, before, after, u
     function check() {
         host.assertCurrent(target);
         const config = store.automation;
-        if (runtime.busy || host.busy() || host.saving() || !unchanged() || !sameSummary(store, before) ||
+        if (store.branchReviewRequired || runtime.busy || host.busy() || host.saving() || !unchanged() || !sameSummary(store, before) ||
             config?.mode !== "manual" || config?.ownerChatKey !== target.key || config.schemaVersion !== 1 ||
             config.pending || config.journal && !["undone", "invalidated"].includes(config.journal.phase)) {
             throw automationError("stale-tab");
