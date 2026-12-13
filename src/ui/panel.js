@@ -24,6 +24,15 @@ export function buildAndMountPanel() {
     currentThemeId = getSettings().themeId || "auto";
     injectStyles();
     const btn = document.createElement("div"); btn.id = ID.trigger; btn.className = "cc-trigger";
+    btn.tabIndex = 0;
+    btn.setAttribute("role", "button");
+    btn.setAttribute("aria-label", t("extensionName"));
+    btn.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openPanel();
+        }
+    });
     btn.innerHTML = `<div class="cc-trigger-core"><i class="fa-solid fa-box-archive"></i></div>`;
     document.body.appendChild(btn); positionTrigger(btn, { force: true }); makeDraggable(btn, () => openPanel());
     const ov = document.createElement("dialog"); ov.id = ID.overlay; ov.className = "cc-overlay";
@@ -463,7 +472,7 @@ function makeDraggable(el,onClick){
     let d=false,sx,sy,sl,st;
     el.addEventListener("pointerdown",e=>{d=false;sx=e.clientX;sy=e.clientY;const r=el.getBoundingClientRect();sl=r.left;st=r.top;el.setPointerCapture(e.pointerId);e.preventDefault();});
     el.addEventListener("pointermove",e=>{if(!el.hasPointerCapture(e.pointerId))return;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)>4||Math.abs(dy)>4)d=true;if(d){el.dataset.ccDragged="1";el.style.transform="none";el.style.left=`${sl+dx}px`;el.style.top=`${st+dy}px`;el.style.right="auto";el.style.bottom="auto";}});
-    el.addEventListener("pointerup",e=>{el.releasePointerCapture(e.pointerId);if(!d&&onClick)onClick();});
+    el.addEventListener("pointerup",e=>{el.releasePointerCapture(e.pointerId);if(d)positionTrigger(el);else if(onClick)onClick();});
 }
 
 function resolveMobileTriggerTop() {
@@ -484,6 +493,9 @@ function positionTrigger(trigger, { force = false } = {}) {
     }
 
     if (!force && trigger.dataset.ccDragged === "1") {
+        const rect = trigger.getBoundingClientRect();
+        trigger.style.left = Math.max(0, Math.min(rect.left, innerWidth - rect.width)) + "px";
+        trigger.style.top = Math.max(0, Math.min(rect.top, innerHeight - rect.height)) + "px";
         return;
     }
 
@@ -605,6 +617,11 @@ const CSS = `
 .cc-inject-note{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--cc-accent-soft);border:1px solid color-mix(in srgb,var(--cc-accent) 25%,transparent);font-size:.82em;line-height:1.55;color:var(--cc-text)}
 
 /* Search bar */
+.cc-inspector summary{cursor:pointer;overflow-wrap:anywhere;padding:10px 0;font-weight:600}
+.cc-inspector summary:focus-visible{outline:2px solid var(--cc-accent)}
+.cc-inspect-block{border-top:1px solid var(--cc-border);margin-top:8px}
+.cc-inspect-text{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;line-height:1.6;padding:10px;margin:6px 0;background:var(--cc-field);border-radius:10px;max-height:40vh;overflow:auto}
+.cc-inspect-text mark{background:var(--cc-accent-soft);color:var(--cc-accent);text-decoration:underline}
 .cc-search-bar{display:flex;align-items:center;gap:6px;margin-top:10px;margin-bottom:6px}
 .cc-search-bar .cc-input{flex:1;min-width:0;min-height:34px;font-size:12.5px}
 .cc-search-bar .cc-btn-sm{min-height:34px;padding:4px 8px}

@@ -40,3 +40,15 @@ test("paused and manual chats do not request generation", async () => {
     f.config.paused = false; f.config.mode = "manual"; await f.service.run();
     assert.equal(calls, 0);
 });
+
+test("ordinary checks preserve pending reviews, explicit pauses and interrupted operations", async () => {
+    for (const guard of [{ pending: { id: "review" } }, { paused: true, reason: "user-paused" },
+        { journal: { phase: "saving", taskId: "unfinished" } }]) {
+        let calls = 0;
+        const f = fixture(async () => { calls++; });
+        Object.assign(f.config, structuredClone(guard));
+        await f.service.run();
+        assert.equal(calls, 0);
+        for (const [key, value] of Object.entries(guard)) assert.deepEqual(f.config[key], value);
+    }
+});

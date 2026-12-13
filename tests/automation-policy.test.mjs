@@ -20,3 +20,11 @@ test("gaps, stale ranges, hidden source and invalid config fail closed", () => {
     assert.equal(selectAutomaticRange(chat, [], config).reason, "hidden-source");
     assert.equal(selectAutomaticRange(chat, [], { ...config, keepRecent: 0 }).reason, "invalid-config");
 });
+
+test("excluded messages block automation and full coverage waits even above threshold", () => {
+    const chat = messages(50);
+    const ignore = Symbol("ignore");
+    chat[1].extra = { [ignore]: true };
+    assert.equal(selectAutomaticRange(chat, [], config, ignore).reason, "hidden-source");
+    assert.equal(selectAutomaticRange(chat, [{ ...approved[0], endMes: 49 }], config, ignore).reason, "waiting");
+});

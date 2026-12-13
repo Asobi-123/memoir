@@ -1,3 +1,4 @@
+import { bindSummaryInspector } from "./summary-inspector.js";
 import { t, translateOperationError } from "../i18n.js";
 import { debounce, notify } from "../utils.js";
 import {
@@ -70,6 +71,7 @@ export function refreshSegmentsPanel() {
         </div>
         <div class="cc-hint">${esc(t("segments.fusionRecoveryHint"))}</div>
       </div>
+      <details class="cc-card cc-inspector"><summary>${esc(t("inspect.title"))}</summary></details>
       <div class="cc-search-bar">
         <input id="cc-summary-search" class="cc-input" type="text" placeholder="搜索总结内容…">
         <button id="cc-summary-search-prev" class="cc-btn cc-btn-sm" title="上一个"><i class="fa-solid fa-chevron-up"></i></button>
@@ -88,6 +90,7 @@ export function refreshSegmentsPanel() {
     const textarea = root.querySelector("#cc-cumulative-summary");
     textarea.dataset.savedValue = summary;
     if (unsavedEditors.has(chatKey)) textarea.value = unsavedEditors.get(chatKey);
+    bindSummaryInspector(root, textarea);
     bindActions(root);
     bindSearch(root);
     enhanceAllTextareas();
@@ -111,6 +114,7 @@ function bindActions(root) {
         const bl = getApprovedBaselineSummary();
         if (ta instanceof HTMLTextAreaElement) ta.value = bl;
         saveCumulativeSummary(bl); await syncInjectionPrompt(); refreshInjectionDepthControl(); refreshStatusPanel();
+        root.querySelector(".cc-inspector").open = false;
         ta.dataset.savedValue = bl; unsavedEditors.delete(getCurrentChatKey());
         void renderTokenStats(root, bl);
         notify("info", t("toast.cumulativeReset"));

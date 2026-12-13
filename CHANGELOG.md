@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+Thanks to [@klee06](https://github.com/klee06) for [PR #1](https://github.com/Asobi-123/memoir/pull/1). See the [contribution record](docs/CONTRIBUTORS.md).
+
+- Adapted summary heading recognition for one-based summaries.
+- Adapted character and line comparisons for duplicate summaries.
+- Added per-block copying inspired by the PR.
+- Added read-only range checks and duplicate review inspired by the PR.
+- Improved floating control positioning and mobile review layout inspired by the PR.
+
 ## [1.4.1] - 2026-11-30
 
 ### Added

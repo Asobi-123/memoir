@@ -67,3 +67,14 @@ test("native saving and generation are separate host capabilities", () => {
     saving = false;
     assert.equal(host.saving(), false);
 });
+
+test("a pending hide cannot follow a chat switch or loss of identity", async () => {
+    for (const chatId of ["other", ""]) {
+        const f = fixture();
+        const target = f.host.identity();
+        f.context.chatId = chatId;
+        await assert.rejects(f.host.hide(target, [1], true), { code: "chat-changed" });
+        assert.equal(target.file, "file");
+        assert.deepEqual(f.calls, []);
+    }
+});
