@@ -68,3 +68,45 @@ test("native copied summaries stay quarantined after ownership resets until veri
     assert.equal(await run(),true);
     assert.equal(store.branchReviewRequired,undefined);
 });
+
+test("native parent tasks do not lock a fresh branch, while a different child task still blocks writes", async () => {
+    const { createAutomationService } = await import("../src/services/automation-service.js");
+    const key = file => JSON.stringify(["character", "a.png", file]);
+    const target = { kind: "character", owner: "a.png", file: "branch", key: key("branch") };
+    const ctx = { chat: messages, chatMetadata: { main_chat: "parent" } };
+    const state = { ownerChatKey: key("parent"), mode: "auto-approve", hideAfterApprove: true,
+        journal: { taskId: "parent-task", phase: "completed" } };
+    const disk = structuredClone({ ...parent.store, automation: state });
+    const store = { ...structuredClone(disk), branchReviewRequired: true };
+    let saved = 0;
+    const host = { identity: () => target, context: () => ctx, capable: () => true, saving: () => false,
+        busy: () => false, assertCurrent: () => {}, lock: (_, action) => action(),
+        read: async t => t.file === "parent" ? parent : { store: structuredClone(disk), messages } };
+    const runtime = createAutomationService({ host, getStore: () => store,
+        actions: { saveState: async () => { saved++; } } });
+    const run = () => importBranch(runtime, () => store, () => false, () => true);
+    disk.automation.ownerChatKey = target.key;
+    await assert.rejects(run(), /stale-tab/);
+    assert.equal(saved, 0);
+    disk.automation.ownerChatKey = key("parent");
+    assert.equal(await run(), true);
+    assert.equal(saved, 1);
+    assert.equal(store.automation.mode, "manual");
+    assert.equal(store.automation.hideAfterApprove, false);
+    assert.equal(store.automation.journal, null);
+    assert.equal(disk.automation.journal.taskId, "parent-task");
+});
+
+test("legacy unversioned fingerprints remain verifiable without changing the parent archive", async () => {
+    const legacy = structuredClone(parent);
+    const first = legacy.store.approvedRanges[0];
+    delete first.hashVersion;
+    first.sourceHash = await hashMessageRange(messages.slice(0, 4), 1);
+    const original = structuredClone(legacy);
+    const imported = await commonMemory(legacy, messages.slice(0, 4));
+    assert.equal(imported.approvedRanges[0].hashVersion, 1);
+    assert.equal(imported.approvedRanges[0].sourceHash, first.sourceHash);
+    assert.deepEqual(legacy, original);
+    legacy.store.approvedRanges[0].hashVersion = 99;
+    assert.equal(await commonMemory(legacy, messages), null);
+});

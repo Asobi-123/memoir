@@ -1,6 +1,6 @@
 import { ensureAutomation, summarySnapshot, sameSummary, compactDraft, appendSummaryToStore } from "../state/automation-store.js";
 import { selectAutomaticRange, automaticProviderReady, isAutomaticResultUsable } from "./automation-policy.js";
-import { automationError, sourceSignature, visibilitySignature } from "./automation-host-adapter.js";
+import { automationError, persistedChatTasks, sourceSignature, visibilitySignature } from "./automation-host-adapter.js";
 import { hashMessageRange } from "./segment-hash-service.js";
 
 function permission(config) {
@@ -426,10 +426,11 @@ export function createAutomationService({ host, getStore, getSettings, hasDraft 
                     const config = state();
                     const remote = host.capable() ? await host.read(target) : null;
                     host.assertCurrent(target);
+                    const tasks = remote && persistedChatTasks(target, host.context(), remote.store);
                     if (!recovery && remote && (!sameSummary(remote.store, summarySnapshot(getStore())) ||
                         sourceSignature(remote.messages) !== sourceSignature(host.context().chat) ||
-                        remote.store.automation?.pending?.id !== config.pending?.id ||
-                        remote.store.automation?.journal?.taskId !== config.journal?.taskId)) throw automationError("stale-tab");
+                        tasks?.pending?.id !== config.pending?.id ||
+                        tasks?.journal?.taskId !== config.journal?.taskId)) throw automationError("stale-tab");
                     if (config.mode !== "manual") { config.paused = true; config.reason = "manual-operation"; }
                     if (!recovery && config.journal && !["completed", "undone", "invalidated"].includes(config.journal.phase)) {
                         throw automationError("recovery-required");

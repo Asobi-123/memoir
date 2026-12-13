@@ -1,6 +1,6 @@
 import { summarySnapshot, sameSummary } from "../state/automation-store.js";
 import { hashMessageRange } from "./segment-hash-service.js";
-import { sourceSignature, automationError } from "./automation-host-adapter.js";
+import { sourceSignature, automationError, persistedChatTasks } from "./automation-host-adapter.js";
 
 // Only import complete leading blocks. Unknown text and intersecting blocks require manual review.
 export async function commonMemory(parent, child) {
@@ -83,8 +83,9 @@ export async function importBranch(runtime, getStore, editing, confirm) {
             const current = await preview();
             const saved = await host.read(target);
             check();
-            if (store !== getStore() || !sameSummary(saved.store, before) ||
-                saved.store.automation?.pending || saved.store.automation?.journal ||
+            const tasks = persistedChatTasks(target, host.context(), saved.store);
+            if (store !== getStore() || !sameSummary(store, before) || !sameSummary(saved.store, before) ||
+                tasks?.pending || tasks?.journal ||
                 sourceSignature(saved.messages) !== signature ||
                 JSON.stringify(current) !== JSON.stringify(proposal)) throw automationError("source-changed");
             if (copied) {

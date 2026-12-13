@@ -13,6 +13,16 @@ export function getChatIdentity(context) {
     return { ...identity, key: JSON.stringify([identity.kind, identity.owner, identity.file]) };
 }
 
+// SillyTavern copies the parent's metadata to the new file. Its task IDs belong
+// to the parent lock; keep checking all tasks owned by this file or an unknown owner.
+export function persistedChatTasks(target, context, store) {
+    const parent = context.chatMetadata?.main_chat;
+    const automation = store.automation;
+    if (target.kind === "character" && typeof parent === "string" && parent && parent !== target.file &&
+        automation?.ownerChatKey === JSON.stringify([target.kind, target.owner, parent])) return null;
+    return automation;
+}
+
 export function automationError(code) {
     return Object.assign(new Error(code), { code });
 }
