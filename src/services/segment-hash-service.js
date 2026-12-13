@@ -15,7 +15,10 @@ export async function sha256(input) {
 export async function hashMessageRange(messages, version = 2) {
     const payload = (messages || []).map((message) => ({
         is_user: !!message.is_user,
-        ...(version === 1 ? { is_system: !!message.is_system } : {}),
+        // v1 历史上把 is_system 算进指纹，导致「批准后自动隐藏」让老记录永久报“内容已变化”。
+        // 这里把它归一为 false：隐藏/显示切换不再影响指纹，同时保持字段与顺序不变，
+        // 所以全部可见时算出的 v1 指纹与旧版本完全一致（不会让作者版数据失效）。
+        ...(version === 1 ? { is_system: false } : {}),
         name: message.name || "",
         mes: message.mes || "",
         ...(version === 1 ? {} : { swipe_id: message.swipe_id ?? 0 }),

@@ -122,6 +122,7 @@ function populateApiProfileOptions() {
 function fillForm() {
     const settings = getSettings();
     const promptProfile = getPromptProfileById(settings.promptProfileId, settings);
+    setChecked("cc-skip-zero-floor", settings.skipZeroFloor);
     setValue("cc-provider-mode", settings.summaryGenerationMode);
     setValue("cc-api-profile-select", settings.currentApiProfileId);
     setValue("cc-provider-model", settings.independentApiConfig.model);
@@ -163,6 +164,14 @@ function fillForm() {
 }
 
 function bindSettingsEvents() {
+        document
+            .getElementById("cc-skip-zero-floor")
+            ?.addEventListener("change", () => {
+                updateSettings({
+                    skipZeroFloor: isChecked("cc-skip-zero-floor"),
+                });
+                notify("success", "设置已保存");
+            });
     for (const id of ["cc-review-reminder", "cc-fusion-reminder-threshold"]) {
         document.getElementById(id)?.addEventListener("change", () => {
             const input = document.getElementById("cc-fusion-reminder-threshold");

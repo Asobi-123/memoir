@@ -5,7 +5,6 @@ import {
     markApprovedRangeChanged,
 } from "../state/chat-segment-store.js";
 import { hashMessageRange } from "./segment-hash-service.js";
-import { saveMetadataDebounced } from "/scripts/extensions.js";
 
 export async function syncSegmentStaleState() {
     const chatKey = getCurrentChatKey();
@@ -28,12 +27,8 @@ export async function syncSegmentStaleState() {
         if (range.changed) {
             clearApprovedRangeChanged(range.id);
         }
-        if (!range.hashVersion) {
-            const sourceHash = await hashMessageRange(currentMessages);
-            if (getCurrentChatKey() !== chatKey) return;
-            range.sourceHash = sourceHash;
-            range.hashVersion = 2;
-            saveMetadataDebounced();
-        }
+        // 注意：这里不再把旧记录静默升级到 hashVersion 2。
+        // v1 指纹已经把 is_system 归一化，隐藏不再造成“有变动”；
+        // 悄悄升到 2 会让数据单向依赖新版算法，回退作者版就会全线报错。
     }
 }

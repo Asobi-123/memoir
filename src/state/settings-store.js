@@ -155,6 +155,7 @@ export function deleteCurrentApiProfile() {
 }
 
 function migrateLegacySettings(bucket) {
+        bucket.skipZeroFloor = bucket.skipZeroFloor ?? false;
     if (bucket.providerMode && !bucket.summaryGenerationMode) {
         bucket.summaryGenerationMode =
             bucket.providerMode === "custom" ? "independent-api" : "shared-api";

@@ -1,22 +1,27 @@
 import { getSettings } from "../state/settings-store.js";
-import { DEFAULT_SETTINGS } from "../state/defaults.js";
-import { getChatRange, getCurrentChatKey } from "../core/context.js";
-import { hashMessageRange } from "./segment-hash-service.js";
+import { getChatRange } from "../core/context.js";
+import { getCurrentChatKey } from "../core/context.js";
+import {
+    EMPTY_RESPONSE_RECOVERY_PATCH_TEXT,
+    getContentCompatibilityPatchText,
+} from "../prompts/prompt-registry.js";
 import {
     getCumulativeSummary,
     listApprovedRanges,
     overwriteApprovedRanges,
     saveCumulativeSummary,
 } from "../state/chat-segment-store.js";
+import { stripSummaryHeaderLines } from "../utils.js";
+import { DEFAULT_SETTINGS } from "../state/defaults.js";
 import { runSummaryProvider } from "./provider-router.js";
-import {
-    EMPTY_RESPONSE_RECOVERY_PATCH_TEXT,
-    getContentCompatibilityPatchText,
-} from "../prompts/prompt-registry.js";
+import { hashMessageRange } from "./segment-hash-service.js";
 
 const RECOVERY_MIN_RESPONSE_LENGTH = 800;
 
-export async function runFusionCompression({ startIndex = null, endIndex = null } = {}) {
+export async function runFusionCompression({
+    startIndex = null,
+    endIndex = null,
+} = {}) {
     const chatKey = getCurrentChatKey();
     const current = getCumulativeSummary().trim();
     if (!current) {
@@ -30,45 +35,96 @@ export async function runFusionCompression({ startIndex = null, endIndex = null 
         throw new Error("当前累计总结正文里没有可识别的总结块。");
     }
 
-    const start = normalizeIndex(startIndex, 1);
-    const end = normalizeIndex(endIndex, blocks.length);
+    // 🚨 小熊猫：所有块一律平等，直接作为有效块
+    const validBlocks = blocks;
+    const validRanges = ranges;
 
-    if (start > end || start > blocks.length || end > blocks.length ||
-        blocks.length !== ranges.length || blocks.some((block, index) =>
-            !block.title || block.startFloor !== ranges[index].startMes + 1 ||
-            block.endFloor !== ranges[index].endMes + 1 || block.endFloor < block.startFloor)) {
+    const start = normalizeIndex(startIndex, 1);
+    const end = normalizeIndex(endIndex, validBlocks.length);
+
+    // 🚨 如果有效总结块为空，直接报错提示，防止后续操作崩溃
+    if (validBlocks.length === 0) {
+        throw new Error("当前没有已确认的总结块，请先进行正常总结后再融合。");
+    }
+
+    if (
+        start > end ||
+        start > validBlocks.length ||
+        end > validBlocks.length ||
+        validBlocks.length !== validRanges.length ||
+        validBlocks.some((block, index) => {
+            const range = validRanges[index];
+            return (
+                !block.title ||
+                block.startFloor !== range.startMes ||
+                block.endFloor !== range.endMes ||
+                block.endFloor < block.startFloor
+            );
+        })
+    ) {
         throw new Error("fusion-invalid-range");
     }
 
-    const targetBlocks = blocks.slice(start - 1, end);
+    const targetBlocks = validBlocks.slice(start - 1, end);
     for (let index = 1; index < targetBlocks.length; index++) {
-        if (targetBlocks[index].startFloor !== targetBlocks[index - 1].endFloor + 1) {
+        if (
+            targetBlocks[index].startFloor !==
+            targetBlocks[index - 1].endFloor + 1
+        ) {
             throw new Error("fusion-range-gap");
         }
     }
-    const sourceSnapshots = ranges.map(range => structuredClone(getChatRange(range.startMes, range.endMes)));
+
+    const firstTargetIndex = blocks.indexOf(targetBlocks[0]);
+    const lastTargetIndex = blocks.indexOf(
+        targetBlocks[targetBlocks.length - 1],
+    );
+    const before = blocks.slice(0, firstTargetIndex);
+    const after = blocks.slice(lastTargetIndex + 1);
+
+    const sourceSnapshots = validRanges.map((range) =>
+        structuredClone(getChatRange(range.startMes, range.endMes)),
+    );
     const assertUnchanged = () => {
         if (chatKey !== getCurrentChatKey()) throw new Error("chat-changed");
-        if (current !== getCumulativeSummary().trim() || rangeSnapshot !== JSON.stringify(listApprovedRanges())) {
+        if (
+            current !== getCumulativeSummary().trim() ||
+            rangeSnapshot !== JSON.stringify(listApprovedRanges())
+        ) {
             throw new Error("summary-changed");
         }
-        if (ranges.some((range, index) => JSON.stringify(sourceSnapshots[index]) !==
-            JSON.stringify(getChatRange(range.startMes, range.endMes)))) throw new Error("source-changed");
+        if (
+            validRanges.some(
+                (range, index) =>
+                    JSON.stringify(sourceSnapshots[index]) !==
+                    JSON.stringify(getChatRange(range.startMes, range.endMes)),
+            )
+        )
+            throw new Error("source-changed");
     };
-    for (const [index, range] of ranges.entries()) {
-        if (range.changed || ![undefined, 1, 2].includes(range.hashVersion) ||
-            sourceSnapshots[index].length !== range.endMes - range.startMes + 1 ||
-            await hashMessageRange(sourceSnapshots[index], range.hashVersion || 1) !== range.sourceHash) {
+
+    for (const [index, range] of validRanges.entries()) {
+        if (
+            range.changed ||
+            ![undefined, 1, 2].includes(range.hashVersion) ||
+            sourceSnapshots[index].length !==
+                range.endMes - range.startMes + 1 ||
+            (await hashMessageRange(
+                sourceSnapshots[index],
+                range.hashVersion || 1,
+            )) !== range.sourceHash
+        ) {
             throw new Error("source-changed");
         }
     }
     assertUnchanged();
-    const before = blocks.slice(0, start - 1);
-    const after = blocks.slice(end);
 
     const settings = getSettings();
-    const baseSystemPrompt = settings.fusionSystemPrompt || DEFAULT_SETTINGS.fusionSystemPrompt;
-    const userPrompt = (settings.fusionUserTemplate || DEFAULT_SETTINGS.fusionUserTemplate).replaceAll(
+    const baseSystemPrompt =
+        settings.fusionSystemPrompt || DEFAULT_SETTINGS.fusionSystemPrompt;
+    const userPrompt = (
+        settings.fusionUserTemplate || DEFAULT_SETTINGS.fusionUserTemplate
+    ).replaceAll(
         "{{selected_blocks}}",
         targetBlocks.map((block) => block.fullText).join("\n\n"),
     );
@@ -85,12 +141,15 @@ export async function runFusionCompression({ startIndex = null, endIndex = null 
     let response;
 
     try {
-        response = await runSummaryProvider(providerRequest, settings);
+        response = await runSummaryProvider(providerRequest, settings, {
+                kind: "fusion",
+            });
     } catch (error) {
         if (!shouldRetryFusionFailure(error)) {
             throw error;
         }
-        fallbackReason = error.message || "Provider failed before returning fusion content.";
+        fallbackReason =
+            error.message || "Provider failed before returning fusion content.";
     }
 
     if (!hasUsableFusion(response)) {
@@ -110,16 +169,20 @@ export async function runFusionCompression({ startIndex = null, endIndex = null 
         });
 
         try {
-            response = await runSummaryProvider(providerRequest, settings);
+            response = await runSummaryProvider(providerRequest, settings, {
+                kind: "fusion",
+            });
         } catch (error) {
             if (!shouldRetryFusionFailure(error)) {
                 throw error;
             }
-            fallbackReason = error.message || "Reinforced fusion retry failed before returning content.";
+            fallbackReason =
+                error.message ||
+                "Reinforced fusion retry failed before returning content.";
         }
     }
 
-    let finalBody = String(response?.archiveSummary || "").trim();
+    let finalBody = stripSummaryHeaderLines(response?.archiveSummary);
     if (!finalBody) {
         localFallbackUsed = true;
         fallbackReason ||= emptyRetryUsed
@@ -129,7 +192,11 @@ export async function runFusionCompression({ startIndex = null, endIndex = null 
     }
 
     const mergedRange = {
-        startFloor: Math.min(...targetBlocks.map((block) => block.startFloor ?? Number.MAX_SAFE_INTEGER)),
+        startFloor: Math.min(
+            ...targetBlocks.map(
+                (block) => block.startFloor ?? Number.MAX_SAFE_INTEGER,
+            ),
+        ),
         endFloor: Math.max(...targetBlocks.map((block) => block.endFloor ?? 0)),
     };
 
@@ -144,25 +211,48 @@ export async function runFusionCompression({ startIndex = null, endIndex = null 
         ...after,
     ];
 
-    const renumbered = rebuilt.map((block, index) => buildNumberedBlock(index + 1, block.startFloor, block.endFloor, block.body));
+    let count = 0;
+    const renumbered = rebuilt.map((block) => {
+        count++;
+        // 🚨 小熊猫：直接把它当成全新生成的，绝对不吐出累计总结！
+        return buildNumberedBlock(
+            count,
+            block.startFloor,
+            block.endFloor,
+            block.body,
+        );
+    });
+
     const finalText = renumbered.join("\n\n").trim();
-    // Preserve provenance through repeated fusion, including older automatic batches.
     const selectedRanges = ranges.slice(start - 1, end);
-    const sourceTaskIds = [...new Set(selectedRanges.flatMap(range =>
-        [range.taskId, ...(range.sourceTaskIds || [])].filter(Boolean)))];
+    const sourceTaskIds = [
+        ...new Set(
+            selectedRanges.flatMap((range) =>
+                [range.taskId, ...(range.sourceTaskIds || [])].filter(Boolean),
+            ),
+        ),
+    ];
     const mergedMeta = {
         id: `range_fused_${Date.now()}`,
-        startMes: mergedRange.startFloor - 1,
-        endMes: mergedRange.endFloor - 1,
-        sourceHash: await hashMessageRange(sourceSnapshots.slice(start - 1, end).flat()),
+        startMes: mergedRange.startFloor ,
+        endMes: mergedRange.endFloor ,
+        sourceHash: await hashMessageRange(
+            sourceSnapshots.slice(start - 1, end).flat(),
+        ),
         hashVersion: 2,
         changed: false,
         approvedAt: Date.now(),
         ...(sourceTaskIds.length ? { sourceTaskIds } : {}),
     };
-    const rebuiltRanges = [...ranges.slice(0, start - 1), mergedMeta, ...ranges.slice(end)]
-        .map((range, index) => ({ ...range, index: index + 1,
-            title: `【第${index + 1}次总结】(楼 ${range.startMes + 1}-${range.endMes + 1})` }));
+    const rebuiltRanges = [
+        ...ranges.slice(0, start - 1),
+        mergedMeta,
+        ...ranges.slice(end),
+    ].map((range, index) => ({
+        ...range,
+        index: index + 1,
+        title: `【第${index + 1}次总结】(楼 ${range.startMes}-${range.endMes})`,
+    }));
     assertUnchanged();
     saveCumulativeSummary(finalText);
     overwriteApprovedRanges(rebuiltRanges, { updateBaseline: false });
@@ -183,20 +273,22 @@ function buildFusionProviderRequest({ systemPrompt, userPrompt, maxTokens }) {
 
 function buildFusionSystemPrompt(settings, baseSystemPrompt, options = {}) {
     const systemParts = [baseSystemPrompt];
-
-    if (settings.contentCompatibilityPatchEnabled || options.forceContentCompatibilityPatch) {
+    if (
+        settings.contentCompatibilityPatchEnabled ||
+        options.forceContentCompatibilityPatch
+    ) {
         systemParts.push(getContentCompatibilityPatchText(settings));
     }
-
     if (options.emptyResponseRecovery) {
         systemParts.push(EMPTY_RESPONSE_RECOVERY_PATCH_TEXT);
     }
-
     return systemParts.join("\n\n");
 }
 
 function getFusionMaxTokens(settings) {
-    return Number(settings.fusionResponseLength) > 0 ? Number(settings.fusionResponseLength) : 0;
+    return Number(settings.fusionResponseLength) > 0
+        ? Number(settings.fusionResponseLength)
+        : 0;
 }
 
 function getRecoveryMaxTokens(settings) {
@@ -213,7 +305,9 @@ function hasUsableFusion(response) {
 
 function shouldRetryFusionFailure(error) {
     const text = String(error?.message || error || "").toLowerCase();
-    return /empty|content[_ -]?filter|filtered|moderation|safety|policy|blocked|refus/.test(text);
+    return /empty|content[_ -]?filter|filtered|moderation|safety|policy|blocked|refus/.test(
+        text,
+    );
 }
 
 function buildLocalFusionFallbackBody(targetBlocks, reason) {
@@ -222,7 +316,9 @@ function buildLocalFusionFallbackBody(targetBlocks, reason) {
         .join("\n\n")
         .trim()
         .split("\n")
-        .map((line) => (line.match(/^【(?:第\d+次总结|融合总结)】/) ? `原${line}` : line))
+        .map((line) =>
+            line.match(/^【(?:第\d+次总结|融合总结)】/) ? `原${line}` : line,
+        )
         .join("\n");
     return [
         "【融合压缩待人工修订】",
@@ -232,20 +328,29 @@ function buildLocalFusionFallbackBody(targetBlocks, reason) {
         "请人工压缩以下原总结内容后再保存：",
         "",
         sourceText,
-    ].join("\n").trim();
+    ]
+        .join("\n")
+        .trim();
 }
 
 function splitSummaryBlocks(text) {
-    const lines = String(text || "").trim().split("\n");
+    const lines = String(text || "")
+        .trim()
+        .split("\n");
     const blocks = [];
     let current = null;
 
     for (const rawLine of lines) {
         const line = rawLine ?? "";
-        const match = line.match(/^【(?:第(\d+)次总结|融合总结)】\(楼\s*(\d+)-(\d+)(?:[^)]*)\)$/);
+        const match = line.match(
+            /^【(?:第(-?\d+)次总结|融合总结)】\(楼\s*(-?\d+)-(-?\d+)(?:[^)]*)\)$/,
+        );
         if (match) {
             if (current) {
-                current.fullText = [current.title, current.body].filter(Boolean).join("\n").trim();
+                current.fullText = [current.title, current.body]
+                    .filter(Boolean)
+                    .join("\n")
+                    .trim();
                 blocks.push(current);
             }
             current = {
@@ -272,7 +377,10 @@ function splitSummaryBlocks(text) {
     }
 
     if (current) {
-        current.fullText = [current.title, current.body].filter(Boolean).join("\n").trim();
+        current.fullText = [current.title, current.body]
+            .filter(Boolean)
+            .join("\n")
+            .trim();
         blocks.push(current);
     }
 

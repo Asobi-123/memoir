@@ -36,6 +36,7 @@ export function ensureChatStore() {
     // Clean up legacy persisted fields from older prototypes.
     delete metadata.extensions[EXTENSION_ID].segments;
     delete metadata.extensions[EXTENSION_ID].drafts;
+    delete metadata.extensions[EXTENSION_ID].summaryHistory;
 
     return metadata.extensions[EXTENSION_ID];
 }

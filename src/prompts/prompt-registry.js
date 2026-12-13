@@ -1,20 +1,20 @@
-import { MAIN_ARCHIVE_PROFILE } from "./assets/main-archive-profile.js";
-import { FANFIC_PATCH_TEXT } from "./assets/fanfic-patch.js";
+import { getSettings } from "../state/settings-store.js";
 import {
     CONTENT_COMPATIBILITY_PATCH_TEXT,
     EMPTY_RESPONSE_RECOVERY_PATCH_TEXT,
 } from "./assets/content-compatibility-patch.js";
+import { FANFIC_PATCH_TEXT } from "./assets/fanfic-patch.js";
+import { MAIN_ARCHIVE_PROFILE } from "./assets/main-archive-profile.js";
 import { STYLE_PATCHES, STYLE_PATCH_TEXT } from "./assets/style-patches.js";
-import { getSettings } from "../state/settings-store.js";
 
 const BUILT_IN_PROMPT_PROFILES = [MAIN_ARCHIVE_PROFILE];
 
 export {
-    STYLE_PATCHES,
-    STYLE_PATCH_TEXT,
-    FANFIC_PATCH_TEXT,
     CONTENT_COMPATIBILITY_PATCH_TEXT,
     EMPTY_RESPONSE_RECOVERY_PATCH_TEXT,
+    FANFIC_PATCH_TEXT,
+    STYLE_PATCHES,
+    STYLE_PATCH_TEXT,
 };
 
 export function getBuiltInPromptProfiles() {
@@ -41,12 +41,16 @@ export function getPromptProfileOptions(settings = getSettings()) {
 }
 
 export function getPromptProfileById(profileId, settings = getSettings()) {
-    const builtIn = BUILT_IN_PROMPT_PROFILES.find((profile) => profile.id === profileId);
+    const builtIn = BUILT_IN_PROMPT_PROFILES.find(
+        (profile) => profile.id === profileId,
+    );
     if (builtIn) {
         return { ...builtIn, builtIn: true };
     }
 
-    const custom = (settings.customPromptProfiles || []).find((profile) => profile.id === profileId);
+    const custom = (settings.customPromptProfiles || []).find(
+        (profile) => profile.id === profileId,
+    );
     if (custom) {
         return { ...custom, builtIn: false };
     }
@@ -54,7 +58,10 @@ export function getPromptProfileById(profileId, settings = getSettings()) {
     return { ...MAIN_ARCHIVE_PROFILE, builtIn: true };
 }
 
-export function upsertCustomPromptProfile(profileInput, settings = getSettings()) {
+export function upsertCustomPromptProfile(
+    profileInput,
+    settings = getSettings(),
+) {
     const label = String(profileInput?.label || "").trim();
     const systemPrompt = String(profileInput?.systemPrompt || "").trim();
     const userTemplate = String(profileInput?.userTemplate || "").trim();
@@ -64,28 +71,37 @@ export function upsertCustomPromptProfile(profileInput, settings = getSettings()
     }
 
     if (!systemPrompt || !userTemplate) {
-        throw new Error("Prompt profile must include both system prompt and user template.");
+        throw new Error(
+            "Prompt profile must include both system prompt and user template.",
+        );
     }
 
     settings.customPromptProfiles ||= [];
 
     const patchState = {
-        stylePatchId: profileInput.stylePatchId ?? settings.stylePatchId ?? "none",
-        fanficPatchEnabled: profileInput.fanficPatchEnabled ?? settings.fanficPatchEnabled ?? false,
+        stylePatchId:
+            profileInput.stylePatchId ?? settings.stylePatchId ?? "none",
+        fanficPatchEnabled:
+            profileInput.fanficPatchEnabled ??
+            settings.fanficPatchEnabled ??
+            false,
         contentCompatibilityPatchEnabled:
             profileInput.contentCompatibilityPatchEnabled ??
             settings.contentCompatibilityPatchEnabled ??
             true,
     };
 
-    const existing = settings.customPromptProfiles.find((profile) => profile.id === profileInput.id);
+    const existing = settings.customPromptProfiles.find(
+        (profile) => profile.id === profileInput.id,
+    );
     if (existing) {
         existing.label = label;
         existing.systemPrompt = systemPrompt;
         existing.userTemplate = userTemplate;
         existing.stylePatchId = patchState.stylePatchId;
         existing.fanficPatchEnabled = patchState.fanficPatchEnabled;
-        existing.contentCompatibilityPatchEnabled = patchState.contentCompatibilityPatchEnabled;
+        existing.contentCompatibilityPatchEnabled =
+            patchState.contentCompatibilityPatchEnabled;
         settings.promptProfileId = existing.id;
         return existing.id;
     }
@@ -103,12 +119,20 @@ export function upsertCustomPromptProfile(profileInput, settings = getSettings()
 }
 
 export function deleteCustomPromptProfile(profileId, settings = getSettings()) {
-    if (!profileId || BUILT_IN_PROMPT_PROFILES.some((profile) => profile.id === profileId)) {
+    if (
+        !profileId ||
+        BUILT_IN_PROMPT_PROFILES.some((profile) => profile.id === profileId)
+    ) {
         return null;
     }
 
-    const profile = (settings.customPromptProfiles || []).find((item) => item.id === profileId) || null;
-    settings.customPromptProfiles = (settings.customPromptProfiles || []).filter((item) => item.id !== profileId);
+    const profile =
+        (settings.customPromptProfiles || []).find(
+            (item) => item.id === profileId,
+        ) || null;
+    settings.customPromptProfiles = (
+        settings.customPromptProfiles || []
+    ).filter((item) => item.id !== profileId);
 
     if (settings.promptProfileId === profileId) {
         settings.promptProfileId = MAIN_ARCHIVE_PROFILE.id;
@@ -120,13 +144,23 @@ export function deleteCustomPromptProfile(profileId, settings = getSettings()) {
 /* ===== Style patch helpers ===== */
 
 export function getAllStylePatchOptions(settings = getSettings()) {
-    const builtIn = STYLE_PATCHES.map((p) => ({ id: p.id, label: p.label, builtIn: true }));
-    const custom = (settings.customStylePatches || []).map((p) => ({ id: p.id, label: p.label, builtIn: false }));
+    const builtIn = STYLE_PATCHES.map((p) => ({
+        id: p.id,
+        label: p.label,
+        builtIn: true,
+    }));
+    const custom = (settings.customStylePatches || []).map((p) => ({
+        id: p.id,
+        label: p.label,
+        builtIn: false,
+    }));
     return [...builtIn, ...custom];
 }
 
 export function getStylePatchText(patchId, settings = getSettings()) {
-    const custom = (settings.customStylePatches || []).find((p) => p.id === patchId);
+    const custom = (settings.customStylePatches || []).find(
+        (p) => p.id === patchId,
+    );
     if (custom) {
         return custom.text || "";
     }
@@ -155,8 +189,12 @@ export function deleteCustomStylePatch(patchId, settings = getSettings()) {
     if (!patchId || STYLE_PATCHES.some((p) => p.id === patchId)) {
         return null;
     }
-    const patch = (settings.customStylePatches || []).find((p) => p.id === patchId) || null;
-    settings.customStylePatches = (settings.customStylePatches || []).filter((p) => p.id !== patchId);
+    const patch =
+        (settings.customStylePatches || []).find((p) => p.id === patchId) ||
+        null;
+    settings.customStylePatches = (settings.customStylePatches || []).filter(
+        (p) => p.id !== patchId,
+    );
     if (settings.stylePatchId === patchId) {
         settings.stylePatchId = "none";
     }
@@ -168,7 +206,10 @@ export function getFanficPatchText(settings = getSettings()) {
 }
 
 export function getContentCompatibilityPatchText(settings = getSettings()) {
-    return settings.contentCompatibilityPatchText || CONTENT_COMPATIBILITY_PATCH_TEXT;
+    return (
+        settings.contentCompatibilityPatchText ||
+        CONTENT_COMPATIBILITY_PATCH_TEXT
+    );
 }
 
 export function normalizeContentCompatibilityPatchText(text) {
@@ -178,8 +219,16 @@ export function normalizeContentCompatibilityPatchText(text) {
 
 /* ===== Prompt bundle ===== */
 
-export function buildPromptBundle(settings, range, chatHistoryText, options = {}) {
-    const selectedProfile = getPromptProfileById(settings.promptProfileId, settings);
+export function buildPromptBundle(
+    settings,
+    range,
+    chatHistoryText,
+    options = {},
+) {
+    const selectedProfile = getPromptProfileById(
+        settings.promptProfileId,
+        settings,
+    );
     const systemParts = [selectedProfile.systemPrompt];
 
     if (settings.fanficPatchEnabled) {
@@ -191,7 +240,10 @@ export function buildPromptBundle(settings, range, chatHistoryText, options = {}
         systemParts.push(stylePatch);
     }
 
-    if (settings.contentCompatibilityPatchEnabled || options.forceContentCompatibilityPatch) {
+    if (
+        settings.contentCompatibilityPatchEnabled ||
+        options.forceContentCompatibilityPatch
+    ) {
         systemParts.push(getContentCompatibilityPatchText(settings));
     }
 

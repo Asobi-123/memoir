@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
     currentApiProfileId: "",
     customPromptProfiles: [],
     promptProfileId: "main-archive",
+    skipZeroFloor: false,
     stylePatchId: "none",
     fanficPatchEnabled: false,
     contentCompatibilityPatchEnabled: true,
