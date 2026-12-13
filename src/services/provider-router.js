@@ -2,7 +2,13 @@ import { runStSummaryProvider } from "./providers/st-provider.js";
 import { runCustomSummaryProvider } from "./providers/custom-provider.js";
 import { isIndependentApiConfigured } from "../state/settings-store.js";
 
-export async function runSummaryProvider(request, settings, { signal, automatic = false } = {}) {
+import { requestLog } from "./request-log-service.js";
+
+export function runSummaryProvider(request, settings, options = {}) {
+    return requestLog.track(() => route(request, settings, options), options.automatic);
+}
+
+async function route(request, settings, { signal, automatic = false }) {
     const independentMode = settings.summaryGenerationMode === "independent-api";
     const independentReady = isIndependentApiConfigured(settings);
 

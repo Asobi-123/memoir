@@ -1,3 +1,4 @@
+import { requestLog } from "../services/request-log-service.js";
 import { SETTINGS_MOUNT_SELECTOR } from "../constants.js";
 import { t } from "../i18n.js";
 import { normalizeNonNegativeInteger, notify } from "../utils.js";
@@ -48,6 +49,22 @@ const promptEditorState = {
  * Load sidebar HTML, populate form fields and bind events.
  */
 export async function mountSettingsUi() {
+    const logToggle = document.getElementById("cc-diagnostics");
+    const clearLog = document.getElementById("cc-log-clear");
+    clearLog.addEventListener("click", requestLog.clear);
+    logToggle.checked = false;
+    logToggle.addEventListener("change", () => {
+        clearLog.hidden = !logToggle.checked;
+        requestLog.configure(logToggle.checked, rows => {
+            document.getElementById("cc-log-rows").replaceChildren(...rows.map(row => {
+                const line = document.createElement("div");
+                line.textContent = t(row.automatic ? "log.auto" : "log.manual") + " · " +
+                    t(row.ok ? "log.ok" : "log.failed") + " · " + row.ms + " ms";
+                return line;
+            }));
+        });
+    });
+
     if (mounted) {
         fillForm();
         return;

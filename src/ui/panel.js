@@ -164,6 +164,11 @@ function settingsPage(){
         return `<button class="cc-theme-btn${currentThemeId===id?" active":""}" data-theme="${id}"><span class="cc-theme-swatch" style="${sw}"></span><span class="cc-theme-label">${label}</span></button>`;
     }).join("");
     return `<section class="cc-page" data-cc-page="settings">
+    <div class="cc-card">
+        <label class="cc-field-row"><input type="checkbox" id="cc-diagnostics"><span>${t("log.enabled")}</span></label>
+        <div id="cc-log-rows" class="cc-hint" aria-live="polite"></div>
+        <button class="cc-btn cc-btn-sm" id="cc-log-clear" hidden>${t("log.clear")}</button>
+    </div>
     <div class="cc-card cc-collapsible" id="cc-automation-settings">
         <div class="cc-card-head cc-automation-heading">
             <div class="cc-automation-title"><strong>${t("automation.title")}</strong><button type="button" id="cc-automation-help" class="cc-btn cc-btn-sm" aria-haspopup="dialog">${t("automation.help.button")}</button></div>
@@ -177,6 +182,8 @@ function settingsPage(){
                 <label class="cc-field"><span>${t("automation.keepRecent")}</span><input id="cc-automation-keep" class="cc-input" type="number" min="1" step="1" required></label>
             </div>
             <label class="cc-field-row" id="cc-automation-hide-row"><input id="cc-automation-hide" type="checkbox"><span>${t("automation.hide")}</span></label>
+            <label class="cc-field-row"><input id="cc-automation-skip" type="checkbox"><span>${t("automation.skipOpening")}</span></label>
+            <button class="cc-btn" id="cc-automation-inherit" hidden>${t("branch.import")}</button>
             <div id="cc-automation-profile" class="cc-hint"></div>
             <div class="cc-hint">${t("automation.hint")}</div>
             <div class="cc-actions"><button id="cc-automation-save" class="cc-btn cc-btn-accent">${t("automation.save")}</button></div>

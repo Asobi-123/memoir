@@ -3,7 +3,11 @@ import { notify } from "../utils.js";
 import { getSettings } from "../state/settings-store.js";
 import { selectAutomaticRange, automaticProviderReady } from "../services/automation-policy.js";
 import { renderCurrentDraft } from "./draft-panel.js";
-import { refreshSegmentsPanel } from "./segments-panel.js";
+import { ensureChatStore } from "../core/context.js";
+import { getCurrentDraft } from "../services/approval-service.js";
+import { branchParent, importBranch } from "../services/branch-memory-service.js";
+import { syncInjectionPrompt } from "../services/injection-service.js";
+import { hasUnsavedSummaryEdits, refreshSegmentsPanel } from "./segments-panel.js";
 import { refreshStatusPanel } from "./status-panel.js";
 import { refreshInjectionDepthControl } from "./injection-depth-control.js";
 
@@ -23,7 +27,7 @@ export function mountAutomationUi(service) {
     byId("help")?.addEventListener("click", openAutomationHelp);
     byId("toggle")?.addEventListener("click", () => byId("toggle").setAttribute("aria-expanded",
         String(!byId("settings").classList.contains("cc-collapsed"))));
-    for (const field of ["mode", "batch", "keep", "hide"]) {
+    for (const field of ["mode", "batch", "keep", "hide", "skip"]) {
         byId(field)?.addEventListener("input", () => { formDirty = true; updateOptions(); });
     }
     const action = (id, fn) => byId(id)?.addEventListener("click", async () => {
@@ -37,15 +41,18 @@ export function mountAutomationUi(service) {
     action("save", async () => {
         if (!byId("batch").reportValidity() || !byId("keep").reportValidity()) return;
         const patch = { mode: byId("mode").value, batchSize: Number(byId("batch").value),
-            keepRecent: Number(byId("keep").value), hideAfterApprove: byId("hide").checked };
+            keepRecent: Number(byId("keep").value), skipOpening: byId("skip").checked, hideAfterApprove: byId("hide").checked };
         if (patch.mode !== "manual" && !runtime.host.capable()) throw { code: "capability-unavailable" };
+        const previous = runtime.state();
+        const keepPause = previous.paused && previous.mode === patch.mode && patch.mode !== "manual";
+        const pauseReason = previous.reason;
         await runtime.manual(async target => {
-            const reason = patch.mode === "manual" ? "" : automaticProviderReady(getSettings());
-            Object.assign(runtime.state(), patch, { paused: !!reason, reason, status: reason ? "paused" : "waiting" });
+            const reason = keepPause ? pauseReason : patch.mode === "manual" ? "" : automaticProviderReady(getSettings());
+            Object.assign(runtime.state(), patch, { paused: keepPause || !!reason, reason, status: keepPause || reason ? "paused" : "waiting" });
             await runtime.actions.saveState(target);
         });
         formDirty = false;
-        if (patch.mode !== "manual") runtime.schedule();
+        if (patch.mode !== "manual" && !runtime.state().paused) runtime.schedule();
     });
     action("pause", async () => {
         runtime.state().paused = true;
@@ -62,6 +69,18 @@ export function mountAutomationUi(service) {
             await runtime.actions.saveState(target);
         });
         runtime.schedule();
+    });
+    action("inherit", async () => {
+        const imported = await importBranch(runtime, ensureChatStore,
+            () => hasUnsavedSummaryEdits() || Boolean(getCurrentDraft()),
+            proposal => globalThis.confirm(t("branch.confirm", { count: proposal.approvedRanges.length,
+                text: proposal.cumulativeSummary.slice(0, 600) })));
+        if (imported) {
+            await syncInjectionPrompt();
+            refreshSegmentsPanel();
+            refreshStatusPanel();
+            refreshInjectionDepthControl();
+        }
     });
     action("recover", () => runtime.manual(target => runtime.actions.recover(target), { recovery: true }));
     action("undo", () => runtime.manual(target => runtime.actions.undo(target)));
@@ -132,12 +151,15 @@ export function refreshAutomationUi(force = false) {
         byId("batch").value = config.batchSize;
         byId("keep").value = config.keepRecent;
         byId("hide").checked = config.hideAfterApprove;
+        byId("skip").checked = config.skipOpening === true;
     }
     updateOptions();
     const state = config.mode === "manual" ? "manual" : runtime.busy ? (config.status === "generating" ? "generating" : "committing") : config.pending ? "awaiting-review" :
         config.paused ? "paused" : runtime.busy ? config.status : config.status || "waiting";
     byId("state").textContent = t(`automation.state.${state}`);
     const store = runtime.host.context().chatMetadata?.extensions?.chat_compactor || {};
+    byId("inherit").hidden = !branchParent(runtime) || Boolean(store.cumulativeSummary || store.approvedRanges?.length);
+    byId("inherit").disabled = config.mode !== "manual" || runtime.busy || !!config.pending || !!config.journal;
     const selected = selectAutomaticRange(runtime.host.context().chat || [], store.approvedRanges || [], config, Symbol.for("ignore"));
     byId("next").textContent = selected.range
         ? `${t("automation.next")}: ${selected.range.startFloor}–${selected.range.endFloor} · ${t("automation.keepRecent")}: ${config.keepRecent}`

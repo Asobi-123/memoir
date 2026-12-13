@@ -20,3 +20,12 @@ test("gaps, stale ranges, hidden source and invalid config fail closed", () => {
     assert.equal(selectAutomaticRange(chat, [], config).reason, "hidden-source");
     assert.equal(selectAutomaticRange(chat, [], { ...config, keepRecent: 0 }).reason, "invalid-config");
 });
+
+test("optional opening exclusion keeps complete batches and never reselects the opening", () => {
+    const skip = { ...config, skipOpening: true };
+    assert.equal(selectAutomaticRange(messages(30), [], skip).reason, "waiting");
+    assert.deepEqual(selectAutomaticRange(messages(31), [], skip).range,
+        { startMes: 1, endMes: 20, startFloor: 2, endFloor: 21 });
+    assert.equal(selectAutomaticRange(messages(51), [{ ...approved[0], startMes: 1, endMes: 20 }], skip).range.startMes, 21);
+    assert.equal(selectAutomaticRange(messages(31), [], config).range.startMes, 0);
+});

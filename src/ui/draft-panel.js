@@ -13,6 +13,12 @@ import { normalizeContentCompatibilityPatchText } from "../prompts/prompt-regist
 import { getAutomationRuntime, withManualOperation } from "../services/automation-service.js";
 import { getCurrentChatKey } from "../core/context.js";
 
+import { firstEligibleIndex } from "../services/automation-policy.js";
+
+function firstSource() {
+    return firstEligibleIndex(getAutomationRuntime()?.state());
+}
+
 let currentDraftId = null;
 
 export function bindDraftPanel() {
@@ -30,7 +36,7 @@ export function bindDraftPanel() {
             return;
         }
 
-        if (!Number.isFinite(startFloor) || !Number.isFinite(endFloor) || startFloor < 1 || endFloor < startFloor) {
+        if (!Number.isFinite(startFloor) || !Number.isFinite(endFloor) || startFloor < 1 || endFloor <= firstSource() || endFloor < startFloor) {
             notify("warning", t("toast.invalidRange"));
             return;
         }
@@ -41,7 +47,7 @@ export function bindDraftPanel() {
             await withManualOperation(async (target) => {
                 syncGenerationSettingsFromForm();
                 const draft = await generateDraftForRange({
-                    startMes: startFloor - 1,
+                    startMes: Math.max(firstSource(), startFloor - 1),
                     endMes: endFloor - 1,
                 });
                 if (target && getCurrentChatKey() !== target.key) throw new Error("chat-changed");
@@ -144,7 +150,7 @@ function syncGenerationSettingsFromForm() {
 
 export function fillSuggestedDraftRange() {
     const settings = getSettings();
-    const range = getSuggestedDraftRange(settings.defaultRangeSize);
+    const range = getSuggestedDraftRange(settings.defaultRangeSize, firstSource());
     const startInput = document.getElementById("cc-range-start");
     const endInput = document.getElementById("cc-range-end");
     if (startInput) {
